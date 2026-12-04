@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import androidx.security.crypto.EncryptedSharedPreferences;
-import androidx.security.crypto.MasterKey;
+import androidx.security.crypto.MasterKeys;
 
 import org.json.JSONObject;
 
@@ -32,13 +32,12 @@ public final class SessionStore {
     public static SessionStore get(Context context) {
         Context app = context.getApplicationContext();
         try {
-            MasterKey masterKey = new MasterKey.Builder(app)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build();
+            // security-crypto 1.0.0 API: MasterKeys.getOrCreate(alias).
+            String masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.ANDROID_KEYSTORE);
             SharedPreferences secure = EncryptedSharedPreferences.create(
                     app,
                     SECURE_PREFS,
-                    masterKey,
+                    masterKeyAlias,
                     EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
             return new SessionStore(secure);
