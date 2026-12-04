@@ -99,6 +99,8 @@
             <Button
                 android:id="@+id/splash_retry"
                 style="@style/Widget.Chiroot.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
                 android:text="@string/action_retry" />
         </LinearLayout>

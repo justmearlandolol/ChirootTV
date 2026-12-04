@@ -135,11 +135,15 @@
             <Button
                 android:id="@+id/login_google"
                 style="@style/Widget.Chiroot.Button.Primary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:text="@string/action_google_login" />
 
             <Button
                 android:id="@+id/login_reload"
                 style="@style/Widget.Chiroot.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="18dp"
                 android:text="@string/action_reload_qr" />
         </LinearLayout>
