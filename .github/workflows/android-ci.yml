@@ -291,7 +291,9 @@ jobs:
           ACCT="Accept: application/vnd.github+json"
           echo "::notice::publish: siapkan branch ci-screenshots"
           CODE=$(curl -sS -o /tmp/ref.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
-            "$API/repos/${GITHUB_REPOSITORY}/git/ref/refs/heads/ci-screenshots" || echo 000)
+            "$API/repos/${GITHUB_REPOSITORY}/git/ref/heads/ci-screenshots" || true)
+          if [ -z "$CODE" ]; then CODE=000; fi
+          echo "::notice::GET ref -> HTTP $CODE"
           if [ "$CODE" != "200" ]; then
             SHA=$(curl -sS -H "$AUTH" -H "$ACCT" \
               "$API/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" \
@@ -307,9 +309,17 @@ jobs:
             fi
           fi
           for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png; do
+            # Contents API butuh 'sha' blob lama saat file sudah ada.
+            GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+              "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)
+            OLD_SHA=""
+            if [ "$GET" = "200" ]; then
+              OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
+            fi
             base64 -w0 "$f" > /tmp/content.b64
             MSG="UI ${f} — run ${GITHUB_RUN_ID}" \
             CONTENT_FILE=/tmp/content.b64 \
+            OLD_SHA="$OLD_SHA" \
             python3 -c "
           import json, os
           body = {
@@ -317,13 +327,15 @@ jobs:
             'content': open(os.environ['CONTENT_FILE']).read().strip(),
             'branch': 'ci-screenshots'
           }
+          if os.environ.get('OLD_SHA'):
+            body['sha'] = os.environ['OLD_SHA']
           open('/tmp/body.json', 'w').write(json.dumps(body))
           "
             PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
               -H "Content-Type: application/json" \
               "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
               --data-binary @/tmp/body.json)
-            echo "::notice::publish: $f -> HTTP $PUT"
+            echo "::notice::publish: $f old=$GET/$OLD_SHA -> HTTP $PUT"
             if [ "$PUT" != "200" ] && [ "$PUT" != "201" ]; then
               cat /tmp/put.json
               exit 1

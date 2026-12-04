@@ -11,6 +11,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import id.my.chiroot.tv.R;
 import id.my.chiroot.tv.auth.AuthManager;
 
@@ -23,6 +26,9 @@ import id.my.chiroot.tv.auth.AuthManager;
 public class SplashActivity extends AppCompatActivity {
 
     private static final long RESTORE_TIMEOUT_MS = 15_000L;
+
+    /** Keystore init must never touch the main thread. */
+    private static final ExecutorService BG = Executors.newCachedThreadPool();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean settled;
@@ -67,25 +73,29 @@ public class SplashActivity extends AppCompatActivity {
             }
         }, RESTORE_TIMEOUT_MS);
 
-        AuthManager.get(this).restore((result, session, message) -> {
-            if (settled || isFinishing()) {
-                return;
-            }
-            settled = true;
-            switch (result) {
-                case OK:
-                    openMain();
-                    break;
-                case NO_SESSION:
-                    openLogin(null);
-                    break;
-                case NETWORK_ERROR:
-                    showError(message == null
-                            ? getString(R.string.splash_error_network)
-                            : message);
-                    break;
-            }
-        });
+        // AuthManager.get → SessionStore → EncryptedSharedPreferences/Keystore:
+        // first use can block (seconds to forever on broken keystores).
+        // Run it off the main thread; hop back for UI decisions.
+        BG.execute(() -> AuthManager.get(getApplicationContext())
+                .restore((result, session, message) -> handler.post(() -> {
+                    if (settled || isFinishing()) {
+                        return;
+                    }
+                    settled = true;
+                    switch (result) {
+                        case OK:
+                            openMain();
+                            break;
+                        case NO_SESSION:
+                            openLogin(null);
+                            break;
+                        case NETWORK_ERROR:
+                            showError(message == null
+                                    ? getString(R.string.splash_error_network)
+                                    : message);
+                            break;
+                    }
+                })));
     }
 
     private void showError(String message) {

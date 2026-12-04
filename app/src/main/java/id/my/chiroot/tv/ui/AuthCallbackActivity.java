@@ -58,27 +58,37 @@ public class AuthCallbackActivity extends AppCompatActivity {
             return;
         }
 
-        SessionStore store = SessionStore.get(this);
-        String verifier = store.getPkceVerifier();
-        if (verifier == null || verifier.isEmpty()) {
-            Log.w(TAG, "PKCE verifier hilang (kemungkinan proses dibunuh)");
-            goLogin("Sesi login tidak ditemukan. Silakan login ulang.");
-            return;
-        }
-
-        AuthManager.get(this).exchangePkce(code, verifier, (session, err) -> {
-            if (isFinishing()) {
+        // Keystore init (SessionStore) can block — run off the main thread.
+        Thread bg = new Thread(() -> {
+            SessionStore store = SessionStore.get(getApplicationContext());
+            String verifier = store.getPkceVerifier();
+            if (verifier == null || verifier.isEmpty()) {
+                Log.w(TAG, "PKCE verifier hilang (kemungkinan proses dibunuh)");
+                runOnUiThread(() -> goLogin(
+                        "Sesi login tidak ditemukan. Silakan login ulang."));
                 return;
             }
-            if (session != null) {
-                startActivity(new Intent(this, MainActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                                | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-                finish();
-            } else {
-                goLogin(err == null ? getString(R.string.auth_callback_failed) : err);
-            }
-        });
+            AuthManager.get(getApplicationContext())
+                    .exchangePkce(code, verifier, (session, err) ->
+                            runOnUiThread(() -> {
+                                if (isFinishing()) {
+                                    return;
+                                }
+                                if (session != null) {
+                                    startActivity(new Intent(
+                                            AuthCallbackActivity.this,
+                                            MainActivity.class)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                                                    | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                                    finish();
+                                } else {
+                                    goLogin(err == null
+                                            ? getString(R.string.auth_callback_failed)
+                                            : err);
+                                }
+                            }));
+        }, "chiroot-auth-callback");
+        bg.start();
     }
 
     private void goLogin(String message) {
