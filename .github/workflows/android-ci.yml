@@ -215,7 +215,27 @@ jobs:
         shell: bash
         run: |
           set -e
-          timeout 90 "$ADB_BIN" install -r apk/app-debug.apk
+          echo "::notice::devices: $($ADB_BIN devices | tr '\n' '|')"
+          timeout 15 "$ADB_BIN" kill-server || true
+          timeout 15 "$ADB_BIN" start-server || true
+          timeout 30 "$ADB_BIN" wait-for-device
+          # adb install kadang menggantung (server mismatch) — coba max2x.
+          installed=0
+          for attempt in 1 2; do
+            if timeout 120 "$ADB_BIN" install -r apk/app-debug.apk; then
+              installed=1
+              break
+            fi
+            echo "::warning::install attempt $attempt gagal — retry"
+            timeout 15 "$ADB_BIN" kill-server || true
+            timeout 15 "$ADB_BIN" start-server || true
+            sleep 5
+          done
+          if [ "$installed" != "1" ]; then
+            echo "::error::adb install gagal 2x"
+            timeout 20 "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            exit 1
+          fi
           echo "::notice::APK terinstall"
           # Splash (session restore in progress)
           timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
