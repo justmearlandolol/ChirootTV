@@ -61,6 +61,7 @@ jobs:
     name: Emulator screenshots (splash + login)
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: write
     steps:
@@ -110,10 +111,11 @@ jobs:
             sudo chmod 666 /dev/kvm || true
             echo "::notice::kvm access: $(ls -l /dev/kvm)"
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" \
+          timeout 120 sh -c "yes | '$SDKMANAGER' --licenses" >/dev/null 2>&1 || true
+          timeout 600 "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" \
             > sdk-install.log 2>&1 || true
           tail -15 sdk-install.log | while IFS= read -r l; do echo "::notice::sdk: $l"; done
+          echo "::notice::prepare: SDK selesai"
 
           # Verifikasi paket benar-benar terpasang (avdmanager sering exit 0
           # meski gagal — jangan percaya buta).
@@ -144,9 +146,11 @@ jobs:
           set -e
           mkdir -p "$HOME/.android/avd"
           set +e
-          echo no | "$AVDMANAGER_BIN" -v create avd -n chiroot \
-            -k "system-images;android-29;google_apis;x86_64" --force > avd-create.log 2>&1
+          set +e
+          timeout 120 sh -c "echo no | '$AVDMANAGER_BIN' -v create avd -n chiroot \
+            -k 'system-images;android-29;google_apis;x86_64' --force" > avd-create.log 2>&1
           rc=$?
+          set -e
           set -e
           echo "::notice::avdmanager exit=$rc"
           while IFS= read -r l; do echo "::notice::avd: $l"; done < avd-create.log
@@ -205,27 +209,27 @@ jobs:
             "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
             exit 1
           fi
-          echo "Emulator boot OK"
+          echo "::notice::Emulator boot OK"
 
       - name: Capture screens
         shell: bash
         run: |
           set -e
-          "$ADB_BIN" install -r apk/app-debug.apk
+          timeout 90 "$ADB_BIN" install -r apk/app-debug.apk
           echo "::notice::APK terinstall"
           # Splash (session restore in progress)
-          "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
           sleep 2
-          "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
           echo "::notice::shot-1 ok ($(stat -c%s shot-1-splash.png) bytes)"
           # Login screen — QR session created against real Supabase
           sleep 9
-          "$ADB_BIN" exec-out screencap -p > shot-2-login-qr.png
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-2-login-qr.png
           echo "::notice::shot-2 ok ($(stat -c%s shot-2-login-qr.png) bytes)"
           # Move focus to the secondary button to prove D-pad focus states
-          "$ADB_BIN" shell input keyevent 22
+          timeout 30 "$ADB_BIN" shell input keyevent 22
           sleep 1
-          "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
           echo "::notice::shot-3 ok ($(stat -c%s shot-3-login-focus.png) bytes)"
           ls -la shot-*.png
 
