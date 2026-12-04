@@ -83,39 +83,59 @@ jobs:
           path: ${{ env.ANDROID_HOME }}/system-images
           key: emulator-api29-google-apis-x86_64-v1
 
-      - name: Check KVM + install system image
+      - name: Prepare Android SDK tools + system image
         shell: bash
         run: |
-          if [ -e /dev/kvm ]; then ls -l /dev/kvm; else echo "::error::/dev/kvm TIDAK ADA di runner"; fi
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          [ -x "$SDKMANAGER" ] || SDKMANAGER=sdkmanager
+          set -e
+          echo "::notice::ANDROID_HOME=$ANDROID_HOME"
+          if [ -e /dev/kvm ]; then echo "::notice::KVM OK: $(ls -l /dev/kvm)"; else echo "::error::/dev/kvm TIDAK ADA"; fi
+
+          # Locate sdkmanager (runner layouts differ); install cmdline-tools if missing.
+          SDKMANAGER=$(find "$ANDROID_HOME" -maxdepth 5 -name sdkmanager -type f 2>/dev/null | head -1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::notice::sdkmanager tidak ada — mengunduh cmdline-tools"
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q -o /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "::notice::SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "system-images;android-29;google_apis;x86_64" 2>&1 | tail -5
+          "$SDKMANAGER" --install "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" 2>&1 | tail -8
+
+          ADB=$(find "$ANDROID_HOME" -maxdepth 5 -name adb -type f 2>/dev/null | head -1)
+          EMULATOR_BIN=$(find "$ANDROID_HOME" -maxdepth 5 -path "*/emulator/emulator" -type f 2>/dev/null | head -1)
+          AVDMANAGER=$(find "$ANDROID_HOME" -maxdepth 5 -name avdmanager -type f 2>/dev/null | head -1)
+          echo "::notice::ADB=$ADB EMULATOR=$EMULATOR_BIN AVDMANAGER=$AVDMANAGER"
+          {
+            echo "ADB_BIN=$ADB"
+            echo "EMULATOR_BIN=$EMULATOR_BIN"
+            echo "AVDMANAGER_BIN=$AVDMANAGER"
+          } >> "$GITHUB_ENV"
 
       - name: Create AVD & boot emulator
         shell: bash
         run: |
           set -e
-          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
-          [ -x "$AVDMANAGER" ] || AVDMANAGER=avdmanager
-          echo no | "$AVDMANAGER" create avd -n chiroot -k "system-images;android-29;google_apis;x86_64" --force
-          EMULATOR="$ANDROID_HOME/emulator/emulator"
-          "$EMULATOR" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
+          echo no | "$AVDMANAGER_BIN" create avd -n chiroot -k "system-images;android-29;google_apis;x86_64" --force
+          "$EMULATOR_BIN" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
             -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
             > emulator.log 2>&1 &
           echo $! > emulator.pid
-          adb wait-for-device
+          "$ADB_BIN" wait-for-device
           ok=0
           boot=""
           for i in $(seq 1 72); do
-            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            boot=$("$ADB_BIN" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             if [ "$boot" = "1" ]; then ok=1; break; fi
             sleep 5
           done
           if [ "$ok" != "1" ]; then
             echo "::error::Emulator gagal boot (boot_completed='$boot')"
             tail -40 emulator.log | while IFS= read -r l; do echo "::error::emu: $l"; done
-            adb devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
             exit 1
           fi
           echo "Emulator boot OK"
@@ -124,18 +144,18 @@ jobs:
         shell: bash
         run: |
           set -e
-          adb install -r apk/app-debug.apk
+          "$ADB_BIN" install -r apk/app-debug.apk
           # Splash (session restore in progress)
-          adb shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+          "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
           sleep 2
-          adb exec-out screencap -p > shot-1-splash.png
+          "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
           # Login screen — QR session created against real Supabase
           sleep 9
-          adb exec-out screencap -p > shot-2-login-qr.png
+          "$ADB_BIN" exec-out screencap -p > shot-2-login-qr.png
           # Move focus to the secondary button to prove D-pad focus states
-          adb shell input keyevent 22
+          "$ADB_BIN" shell input keyevent 22
           sleep 1
-          adb exec-out screencap -p > shot-3-login-focus.png
+          "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
           ls -la shot-*.png
 
       - name: Upload screenshots
