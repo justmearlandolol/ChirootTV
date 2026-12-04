@@ -103,7 +103,7 @@ jobs:
           fi
           echo "::notice::SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --install "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" 2>&1 | tail -8
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" 2>&1 | tail -8
 
           ADB=$(find "$ANDROID_HOME" -maxdepth 5 -name adb -type f 2>/dev/null | head -1)
           EMULATOR_BIN=$(find "$ANDROID_HOME" -maxdepth 5 -path "*/emulator/emulator" -type f 2>/dev/null | head -1)
@@ -124,17 +124,21 @@ jobs:
             -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
             > emulator.log 2>&1 &
           echo $! > emulator.pid
-          "$ADB_BIN" wait-for-device
+          # Bounded wait: fail fast with diagnostics instead of hanging forever.
           ok=0
           boot=""
-          for i in $(seq 1 72); do
+          for i in $(seq 1 84); do
+            if ! kill -0 "$(cat emulator.pid)" 2>/dev/null; then
+              echo "::error::Proses emulator mati lebih awal"
+              break
+            fi
             boot=$("$ADB_BIN" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             if [ "$boot" = "1" ]; then ok=1; break; fi
             sleep 5
           done
           if [ "$ok" != "1" ]; then
             echo "::error::Emulator gagal boot (boot_completed='$boot')"
-            tail -40 emulator.log | while IFS= read -r l; do echo "::error::emu: $l"; done
+            tail -50 emulator.log | while IFS= read -r l; do echo "::error::emu: $l"; done
             "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
             exit 1
           fi
