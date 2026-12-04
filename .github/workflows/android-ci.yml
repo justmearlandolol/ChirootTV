@@ -28,7 +28,19 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build debug APK + run unit tests
-        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon assembleDebug testDebugUnitTest 2>&1 | tee gradle-output.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            echo "::error::Gradle build failed (exit $code) — snippet:"
+            grep -nE "error:|FAILURE:|What went wrong|Execution failed|> Task .* FAILED|Caused by:" gradle-output.log \
+              | head -60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -n -A6 "What went wrong" gradle-output.log | head -40 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$code"
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
