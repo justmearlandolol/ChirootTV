@@ -77,16 +77,31 @@ jobs:
           name: chiroot-tv-debug-apk
           path: apk
 
+      - name: Cache emulator system image
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/system-images
+          key: emulator-api29-google-apis-x86_64-v1
+
       - name: Boot emulator & capture screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: 29
           target: google_apis
           arch: x86_64
+          cores: 4
+          ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: |
             set -e
+            adb wait-for-device
+            for i in $(seq 1 60); do
+              boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+              [ "$boot" = "1" ] && break
+              sleep 5
+            done
+            sleep 3
             adb install -r apk/app-debug.apk
             # Splash (session restore in progress)
             adb shell am start -n id.my.chiroot.tv/.ui.SplashActivity
