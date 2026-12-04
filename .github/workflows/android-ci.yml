@@ -102,6 +102,12 @@ jobs:
             SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           fi
           echo "::notice::SDKMANAGER=$SDKMANAGER"
+          # Pastikan user runner bisa membuka /dev/kvm (grup kvm kadang tidak
+          # mencakup user di image runner terbaru) — chmod langsung berlaku.
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm || true
+            echo "::notice::kvm access: $(ls -l /dev/kvm)"
+          fi
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" \
             > sdk-install.log 2>&1 || true
