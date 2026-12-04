@@ -212,17 +212,21 @@ jobs:
         run: |
           set -e
           "$ADB_BIN" install -r apk/app-debug.apk
+          echo "::notice::APK terinstall"
           # Splash (session restore in progress)
           "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
           sleep 2
           "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
+          echo "::notice::shot-1 ok ($(stat -c%s shot-1-splash.png) bytes)"
           # Login screen — QR session created against real Supabase
           sleep 9
           "$ADB_BIN" exec-out screencap -p > shot-2-login-qr.png
+          echo "::notice::shot-2 ok ($(stat -c%s shot-2-login-qr.png) bytes)"
           # Move focus to the secondary button to prove D-pad focus states
           "$ADB_BIN" shell input keyevent 22
           sleep 1
           "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
+          echo "::notice::shot-3 ok ($(stat -c%s shot-3-login-focus.png) bytes)"
           ls -la shot-*.png
 
       - name: Upload screenshots
@@ -233,26 +237,28 @@ jobs:
           path: shot-*.png
           if-no-files-found: ignore
 
-      # Publish shots to a dedicated branch so they are viewable on github.com
-      # (Actions artifact storage is not reachable from every environment).
+      # Publish shots to a dedicated branch (Contents API — no git auth dance)
+      # so they are viewable on github.com from any environment.
       - name: Publish screenshots to ci-screenshots branch
         if: success()
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          rm -rf shots-repo
-          mkdir shots-repo
-          cp shot-*.png shots-repo/
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cd shots-repo
-          git init -q
-          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git checkout -q -b ci-screenshots
-          cp ../shot-*.png .
-          git add -f shot-*.png
-          git commit -q -m "UI screenshots — run ${GITHUB_RUN_ID}"
-          git push -q --force origin ci-screenshots
-          echo "Screenshots published to branch ci-screenshots"
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          echo "::notice::publish: membuat/memperbarui branch ci-screenshots"
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/refs/heads/ci-screenshots" >/dev/null 2>&1; then
+            MAIN_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" --jq .sha)
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/heads/ci-screenshots" -f sha="$MAIN_SHA" \
+              || true
+          fi
+          for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png; do
+            CONTENT=$(base64 -w0 "$f")
+            gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
+              -f message="UI ${f} — run ${GITHUB_RUN_ID}" \
+              -f branch="ci-screenshots" \
+              -f content="$CONTENT" >/dev/null
+            echo "::notice::publish: ${f} OK"
+          done
+          echo "::notice::Screenshots published → branch ci-screenshots"

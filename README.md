@@ -2,7 +2,9 @@
 
 Native Android TV application (pure Java) untuk ekosistem Chiroot — musik di layar besar, dengan **HP sebagai remote real-time**. Bukan WebView/wrapper: UI native, playback Media3, integrasi Supabase (Auth/REST/Realtime) yang sama dengan website & APK HP.
 
-> Status: **Phase 1 (Discovery & Audit) selesai** — lihat `docs/`.
+> Status: **Phase 1 (Discovery & Audit) selesai** · **Phase 3 Milestone A + B selesai & terverifikasi build** — lihat `docs/`.
+> Build GitHub Actions: **GREEN** (`assembleDebug` + unit tests + emulator screenshots).
+> Screenshot UI: branch **`ci-screenshots`** (di-update otomatis tiap run CI).
 
 ## Dokumen
 
@@ -28,6 +30,14 @@ Proyek Android Studio (Java, Gradle) akan dibangun lewat **GitHub Actions** (wor
 ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
+
+## Konfigurasi yang dibutuhkan owner (untuk fitur Google login)
+
+QR login **langsung jalan tanpa konfigurasi apa pun** (memakai RPC + Realtime yang sudah ada). Google login butuh satu langkah di dashboard Supabase:
+
+1. Buka **Supabase Dashboard → Project `astuagdezahmuuwjoghf` → Authentication → URL Configuration → Redirect URLs**.
+2. Tambahkan: `chiroottv://auth-callback` (skema callback native TV, sudah terdaftar di AndroidManifest via intent-filter).
+3. Tanpa langkah ini, tombol Google akan gagal dengan pesan redirect tidak diizinkan (QR login tetap berfungsi).
 
 ## Instal ke Android TV (ringkas — panduan lengkap menyusul di fase delivery)
 
