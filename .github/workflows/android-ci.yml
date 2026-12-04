@@ -61,6 +61,8 @@ jobs:
     name: Emulator screenshots (splash + login)
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -230,3 +232,27 @@ jobs:
           name: ui-screenshots
           path: shot-*.png
           if-no-files-found: ignore
+
+      # Publish shots to a dedicated branch so they are viewable on github.com
+      # (Actions artifact storage is not reachable from every environment).
+      - name: Publish screenshots to ci-screenshots branch
+        if: success()
+        shell: bash
+        run: |
+          set -e
+          rm -rf shots-repo
+          mkdir shots-repo
+          cp shot-*.png shots-repo/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd shots-repo
+          git init -q
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git checkout -q -b ci-screenshots
+          cp ../shot-*.png .
+          git add -f shot-*.png
+          git commit -q -m "UI screenshots — run ${GITHUB_RUN_ID}"
+          git push -q --force origin ci-screenshots
+          echo "Screenshots published to branch ci-screenshots"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
