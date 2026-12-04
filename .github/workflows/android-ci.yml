@@ -149,26 +149,25 @@ jobs:
             mkdir -p "$AVD_DIR/chiroot.avd"
             printf 'avd.ini.encoding=UTF-8\npath=%s/chiroot.avd\ntarget=android-29\n' \
               "$AVD_DIR" > "$AVD_DIR/chiroot.ini"
-            cat > "$AVD_DIR/chiroot.avd/config.ini" <<'CFG'
-            AvdId=chiroot
-            avd.ini.displayname=chiroot
-            avd.ini.encoding=UTF-8
-            image.sysdir.1=system-images/android-29/google_apis/x86_64/
-            tag.id=google_apis
-            tag.display=Google APIs
-            abi.type=x86_64
-            hw.cpu.arch=x86_64
-            hw.cpu.nproc=4
-            hw.ramSize=3072
-            disk.dataPartition.size=6G
-            hw.lcd.width=1080
-            hw.lcd.height=1920
-            hw.lcd.density=420
-            hw.keyboard=yes
-            hw.gpu.enabled=yes
-            hw.gpu.mode=swiftshader_indirect
-            CFG
-            sed -i 's/^            //' "$AVD_DIR/chiroot.avd/config.ini"
+            printf '%s\n' \
+              'AvdId=chiroot' \
+              'avd.ini.displayname=chiroot' \
+              'avd.ini.encoding=UTF-8' \
+              'image.sysdir.1=system-images/android-29/google_apis/x86_64/' \
+              'tag.id=google_apis' \
+              'tag.display=Google APIs' \
+              'abi.type=x86_64' \
+              'hw.cpu.arch=x86_64' \
+              'hw.cpu.nproc=4' \
+              'hw.ramSize=3072' \
+              'disk.dataPartition.size=6G' \
+              'hw.lcd.width=1080' \
+              'hw.lcd.height=1920' \
+              'hw.lcd.density=420' \
+              'hw.keyboard=yes' \
+              'hw.gpu.enabled=yes' \
+              'hw.gpu.mode=swiftshader_indirect' \
+              > "$AVD_DIR/chiroot.avd/config.ini"
           fi
           if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
             echo "::error::AVD tetap tidak ada"
