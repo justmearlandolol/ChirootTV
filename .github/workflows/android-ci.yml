@@ -83,38 +83,60 @@ jobs:
           path: ${{ env.ANDROID_HOME }}/system-images
           key: emulator-api29-google-apis-x86_64-v1
 
-      - name: Boot emulator & capture screens
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: google_apis
-          arch: x86_64
-          cores: 4
-          ram-size: 3072M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: |
-            set -e
-            adb wait-for-device
-            for i in $(seq 1 60); do
-              boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
-              [ "$boot" = "1" ] && break
-              sleep 5
-            done
-            sleep 3
-            adb install -r apk/app-debug.apk
-            # Splash (session restore in progress)
-            adb shell am start -n id.my.chiroot.tv/.ui.SplashActivity
-            sleep 2
-            adb exec-out screencap -p > shot-1-splash.png
-            # Login screen — QR session created against real Supabase
-            sleep 9
-            adb exec-out screencap -p > shot-2-login-qr.png
-            # Move focus to the secondary button to prove D-pad focus states
-            adb shell input keyevent 22
-            sleep 1
-            adb exec-out screencap -p > shot-3-login-focus.png
-            ls -la shot-*.png
+      - name: Check KVM + install system image
+        shell: bash
+        run: |
+          if [ -e /dev/kvm ]; then ls -l /dev/kvm; else echo "::error::/dev/kvm TIDAK ADA di runner"; fi
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER=sdkmanager
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "system-images;android-29;google_apis;x86_64" 2>&1 | tail -5
+
+      - name: Create AVD & boot emulator
+        shell: bash
+        run: |
+          set -e
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          [ -x "$AVDMANAGER" ] || AVDMANAGER=avdmanager
+          echo no | "$AVDMANAGER" create avd -n chiroot -k "system-images;android-29;google_apis;x86_64" --force
+          EMULATOR="$ANDROID_HOME/emulator/emulator"
+          "$EMULATOR" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
+            -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
+            > emulator.log 2>&1 &
+          echo $! > emulator.pid
+          adb wait-for-device
+          ok=0
+          boot=""
+          for i in $(seq 1 72); do
+            boot=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$boot" = "1" ]; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Emulator gagal boot (boot_completed='$boot')"
+            tail -40 emulator.log | while IFS= read -r l; do echo "::error::emu: $l"; done
+            adb devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            exit 1
+          fi
+          echo "Emulator boot OK"
+
+      - name: Capture screens
+        shell: bash
+        run: |
+          set -e
+          adb install -r apk/app-debug.apk
+          # Splash (session restore in progress)
+          adb shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+          sleep 2
+          adb exec-out screencap -p > shot-1-splash.png
+          # Login screen — QR session created against real Supabase
+          sleep 9
+          adb exec-out screencap -p > shot-2-login-qr.png
+          # Move focus to the secondary button to prove D-pad focus states
+          adb shell input keyevent 22
+          sleep 1
+          adb exec-out screencap -p > shot-3-login-focus.png
+          ls -la shot-*.png
 
       - name: Upload screenshots
         if: always()
