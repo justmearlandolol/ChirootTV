@@ -261,13 +261,23 @@ jobs:
         if: always()
         shell: bash
         run: |
-          echo "::notice::=== logcat (FATAL/Chiroot) ==="
-          timeout 30 "$ADB_BIN" logcat -d -v time 2>/dev/null \
-            | grep -E "FATAL|AndroidRuntime|Chiroot|chiroot|ActivityTaskManager.*id\.my" \
-            | tail -80 | while IFS= read -r l; do echo "::error::log: $l"; done || true
-          echo "::notice::=== installed? ==="
-          timeout 20 "$ADB_BIN" shell pm list packages 2>/dev/null | grep chiroot \
-            | while IFS= read -r l; do echo "::notice::pkg: $l"; done || true
+          set +e
+          timeout 30 "$ADB_BIN" logcat -d -v time > full-logcat.txt 2>/dev/null
+          echo "::notice::logcat: $(wc -l < full-logcat.txt) baris"
+          # Activity lifecycle (app start/display/finish)
+          grep -E "START u0.*id\.my|Displayed id\.my|Process: id\.my|ActivityTaskManager.*id\.my" full-logcat.txt \
+            | tail -25 | while IFS= read -r l; do echo "::error::life: $l"; done
+          # Full crash stack (FATAL EXCEPTION + next 50 lines)
+          awk '/FATAL EXCEPTION/{p=1} p{print; n++} n>50{exit}' full-logcat.txt \
+            | while IFS= read -r l; do echo "::error::crash: $l"; done
+
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcat
+          path: full-logcat.txt
+          if-no-files-found: ignore
 
       - name: Upload screenshots
         if: always()
