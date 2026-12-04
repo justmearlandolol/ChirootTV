@@ -2,6 +2,8 @@ package id.my.chiroot.tv.auth;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Log;
 
 import androidx.security.crypto.EncryptedSharedPreferences;
@@ -32,12 +34,19 @@ public final class SessionStore {
     public static SessionStore get(Context context) {
         Context app = context.getApplicationContext();
         try {
-            // security-crypto 1.0.0 API: MasterKeys.getOrCreate(alias).
-            String masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.ANDROID_KEYSTORE);
+            // security-crypto 1.0.0 API: MasterKeys.getOrCreate(spec).
+            KeyGenParameterSpec masterKeySpec = new KeyGenParameterSpec.Builder(
+                    "chiroot_tv_master_key",
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build();
+            String masterKeyAlias = MasterKeys.getOrCreate(masterKeySpec);
             SharedPreferences secure = EncryptedSharedPreferences.create(
-                    app,
                     SECURE_PREFS,
                     masterKeyAlias,
+                    app,
                     EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
             return new SessionStore(secure);
