@@ -103,7 +103,22 @@ jobs:
           fi
           echo "::notice::SDKMANAGER=$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" 2>&1 | tail -8
+          "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" \
+            > sdk-install.log 2>&1 || true
+          tail -15 sdk-install.log | while IFS= read -r l; do echo "::notice::sdk: $l"; done
+
+          # Verifikasi paket benar-benar terpasang (avdmanager sering exit 0
+          # meski gagal — jangan percaya buta).
+          "$SDKMANAGER" --list_installed 2>/dev/null | grep -E "platform-tools|emulator|system-images" \
+            | while IFS= read -r l; do echo "::notice::installed: $l"; done
+          if ! "$SDKMANAGER" --list_installed 2>/dev/null | grep -q "system-images;android-29"; then
+            echo "::error::system-images;android-29 tidak terpasang — install ulang"
+            "$SDKMANAGER" --install "system-images;android-29;google_apis;x86_64" \
+              > sdk-reinstall.log 2>&1 || true
+            tail -20 sdk-reinstall.log | while IFS= read -r l; do echo "::error::reinstall: $l"; done
+            "$SDKMANAGER" --list_installed 2>/dev/null | grep "system-images" \
+              | while IFS= read -r l; do echo "::notice::after: $l"; done
+          fi
 
           ADB=$(find "$ANDROID_HOME" -maxdepth 5 -name adb -type f 2>/dev/null | head -1)
           EMULATOR_BIN=$(find "$ANDROID_HOME" -maxdepth 5 -path "*/emulator/emulator" -type f 2>/dev/null | head -1)
@@ -119,7 +134,14 @@ jobs:
         shell: bash
         run: |
           set -e
-          echo no | "$AVDMANAGER_BIN" create avd -n chiroot -k "system-images;android-29;google_apis;x86_64" --force
+          echo no | "$AVDMANAGER_BIN" create avd -n chiroot -k "system-images;android-29;google_apis;x86_64" --force \
+            > avd-create.log 2>&1 || true
+          cat avd-create.log | while IFS= read -r l; do echo "::notice::avd: $l"; done
+          if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
+            echo "::error::AVD chiroot.ini tidak dibuat oleh avdmanager"
+            ls -la "$HOME/.android/avd" 2>/dev/null | while IFS= read -r l; do echo "::error::avd-dir: $l"; done
+            exit 1
+          fi
           "$EMULATOR_BIN" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
             -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
             > emulator.log 2>&1 &
