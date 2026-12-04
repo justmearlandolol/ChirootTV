@@ -1,0 +1,98 @@
+# Chiroot TV — Gradle build + unit tests + emulator screenshots.
+# No signing secrets in the repository (debug APK only).
+name: Android CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & unit test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build debug APK + run unit tests
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: chiroot-tv-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+  screenshots:
+    name: Emulator screenshots (splash + login)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: chiroot-tv-debug-apk
+          path: apk
+
+      - name: Boot emulator & capture screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -e
+            adb install -r apk/app-debug.apk
+            # Splash (session restore in progress)
+            adb shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+            sleep 2
+            adb exec-out screencap -p > shot-1-splash.png
+            # Login screen — QR session created against real Supabase
+            sleep 9
+            adb exec-out screencap -p > shot-2-login-qr.png
+            # Move focus to the secondary button to prove D-pad focus states
+            adb shell input keyevent 22
+            sleep 1
+            adb exec-out screencap -p > shot-3-login-focus.png
+            ls -la shot-*.png
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: shot-*.png
+          if-no-files-found: ignore

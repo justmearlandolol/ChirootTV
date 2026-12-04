@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chiroot TV palette — from the official UI reference board:
+     Accent #D8FF7A · Background #0B0B0F · Surface #141421 · Card #1F1F2E
+     Text #EAEAEA · Text Secondary #9CA3AF
+     Logo lime #d7ed86 comes from the official favicon.svg source. -->
+<resources>
+    <color name="bg">#0B0B0F</color>
+    <color name="surface">#141421</color>
+    <color name="card">#1F1F2E</color>
+    <color name="accent">#D8FF7A</color>
+    <color name="accent_logo">#D7ED86</color>
+    <color name="text_primary">#EAEAEA</color>
+    <color name="text_secondary">#9CA3AF</color>
+    <color name="star_dark">#202019</color>
+    <color name="eye_cream">#F4EFDF</color>
+    <color name="focus_ring">#D8FF7A</color>
+    <color name="error">#FF8A80</color>
+    <color name="ic_launcher_background">#D7ED86</color>
+</resources>

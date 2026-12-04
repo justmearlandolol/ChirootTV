@@ -1,0 +1,120 @@
+package id.my.chiroot.tv.ui;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import id.my.chiroot.tv.R;
+import id.my.chiroot.tv.auth.AuthManager;
+
+/**
+ * Splash / Preloader — restores the Chiroot session, then routes to
+ * {@link MainActivity} (signed in) or {@link LoginActivity}. Network
+ * failures surface a retry panel; the user is never stuck on an endless
+ * loading screen.
+ */
+public class SplashActivity extends AppCompatActivity {
+
+    private static final long RESTORE_TIMEOUT_MS = 15_000L;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean settled;
+
+    private View loading;
+    private View errorPanel;
+    private TextView status;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_splash);
+
+        loading = findViewById(R.id.splash_loading);
+        errorPanel = findViewById(R.id.splash_error);
+        status = findViewById(R.id.splash_status);
+
+        ImageView logo = findViewById(R.id.splash_logo);
+        logo.setAlpha(0f);
+        logo.setScaleX(0.92f);
+        logo.setScaleY(0.92f);
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(550).start();
+
+        Button retry = findViewById(R.id.splash_retry);
+        retry.setOnClickListener(v -> {
+            errorPanel.setVisibility(View.GONE);
+            loading.setVisibility(View.VISIBLE);
+            runRestore();
+        });
+
+        runRestore();
+    }
+
+    private void runRestore() {
+        settled = false;
+        status.setText(R.string.splash_restoring);
+
+        handler.postDelayed(() -> {
+            if (!settled) {
+                showError(getString(R.string.splash_error_network));
+            }
+        }, RESTORE_TIMEOUT_MS);
+
+        AuthManager.get(this).restore((result, session, message) -> {
+            if (settled || isFinishing()) {
+                return;
+            }
+            settled = true;
+            switch (result) {
+                case OK:
+                    openMain();
+                    break;
+                case NO_SESSION:
+                    openLogin(null);
+                    break;
+                case NETWORK_ERROR:
+                    showError(message == null
+                            ? getString(R.string.splash_error_network)
+                            : message);
+                    break;
+            }
+        });
+    }
+
+    private void showError(String message) {
+        settled = true;
+        loading.setVisibility(View.GONE);
+        errorPanel.setVisibility(View.VISIBLE);
+        TextView msg = findViewById(R.id.splash_error_msg);
+        msg.setText(message);
+        Button retry = findViewById(R.id.splash_retry);
+        retry.requestFocus();
+    }
+
+    private void openMain() {
+        startActivity(new Intent(this, MainActivity.class));
+        finish();
+    }
+
+    private void openLogin(String authError) {
+        Intent intent = new Intent(this, LoginActivity.class);
+        if (authError != null) {
+            intent.putExtra(LoginActivity.EXTRA_AUTH_ERROR, authError);
+        }
+        startActivity(intent);
+        finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+}

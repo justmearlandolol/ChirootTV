@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chiroot</string>
+    <string name="tagline">Your music, everywhere.</string>
+
+    <!-- Splash -->
+    <string name="splash_restoring">Memulihkan sesi…</string>
+    <string name="splash_error_title">Tidak bisa memulai Chiroot</string>
+    <string name="splash_error_network">Periksa koneksi internet TV kamu, lalu coba lagi.</string>
+    <string name="action_retry">Coba Lagi</string>
+
+    <!-- Login -->
+    <string name="login_title">Scan QR Code untuk Masuk</string>
+    <string name="login_subtitle">Pindai kode di bawah dari HP yang sudah login Chiroot agar masuk otomatis tanpa mengetik akun.</string>
+    <string name="login_pair_code_label">Kode keamanan</string>
+    <string name="login_timer_label">Berlaku</string>
+    <string name="login_help">Buka Chiroot di HP → Settings → \"Buka Kamera untuk Scan\", lalu arahkan ke QR ini.</string>
+    <string name="login_qr_creating">Menyiapkan QR Code aman…</string>
+    <string name="login_qr_scanned">QR terpindai! Cocokkan kode keamanan &amp; ketuk Setujui di HP…</string>
+    <string name="login_qr_expired">QR Code kedaluwarsa demi keamanan.</string>
+    <string name="login_qr_cancelled">Permintaan login ditolak atau dibatalkan di HP.</string>
+    <string name="login_qr_error">Gagal membuat QR Code. Cek koneksi internet TV.</string>
+    <string name="login_success">Berhasil masuk! Membuka Chiroot…</string>
+    <string name="action_reload_qr">Muat Ulang QR</string>
+    <string name="action_google_login">Masuk dengan Google</string>
+    <string name="login_google_preparing">Menyiapkan login Google…</string>
+    <string name="login_google_no_browser">Tidak ada browser di TV untuk melanjutkan login Google.</string>
+    <string name="login_google_failed">Login Google gagal. Coba lagi atau pakai QR Code.</string>
+    <string name="login_qr_pending_status">Menunggu dipindai dari HP…</string>
+
+    <!-- Main (placeholder milestone A+B) -->
+    <string name="main_logged_in">Masuk berhasil</string>
+    <string name="main_placeholder_note">UI lengkap (Songs, Discover, Player) menyusul di milestone berikutnya.</string>
+    <string name="action_logout">Keluar</string>
+
+    <!-- Auth callback -->
+    <string name="auth_callback_exchange">Memverifikasi sesi aman…</string>
+    <string name="auth_callback_failed">Login gagal. Silakan coba lagi.</string>
+</resources>
