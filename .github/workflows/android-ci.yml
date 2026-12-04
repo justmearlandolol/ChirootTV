@@ -134,14 +134,48 @@ jobs:
         shell: bash
         run: |
           set -e
-          echo no | "$AVDMANAGER_BIN" create avd -n chiroot -k "system-images;android-29;google_apis;x86_64" --force \
-            > avd-create.log 2>&1 || true
-          cat avd-create.log | while IFS= read -r l; do echo "::notice::avd: $l"; done
+          mkdir -p "$HOME/.android/avd"
+          set +e
+          echo no | "$AVDMANAGER_BIN" -v create avd -n chiroot \
+            -k "system-images;android-29;google_apis;x86_64" --force > avd-create.log 2>&1
+          rc=$?
+          set -e
+          echo "::notice::avdmanager exit=$rc"
+          while IFS= read -r l; do echo "::notice::avd: $l"; done < avd-create.log
+
           if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
-            echo "::error::AVD chiroot.ini tidak dibuat oleh avdmanager"
-            ls -la "$HOME/.android/avd" 2>/dev/null | while IFS= read -r l; do echo "::error::avd-dir: $l"; done
+            echo "::warning::avdmanager gagal — membuat AVD manual (AVD = file .ini)"
+            AVD_DIR="$HOME/.android/avd"
+            mkdir -p "$AVD_DIR/chiroot.avd"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/chiroot.avd\ntarget=android-29\n' \
+              "$AVD_DIR" > "$AVD_DIR/chiroot.ini"
+            cat > "$AVD_DIR/chiroot.avd/config.ini" <<'CFG'
+            AvdId=chiroot
+            avd.ini.displayname=chiroot
+            avd.ini.encoding=UTF-8
+            image.sysdir.1=system-images/android-29/google_apis/x86_64/
+            tag.id=google_apis
+            tag.display=Google APIs
+            abi.type=x86_64
+            hw.cpu.arch=x86_64
+            hw.cpu.nproc=4
+            hw.ramSize=3072
+            disk.dataPartition.size=6G
+            hw.lcd.width=1080
+            hw.lcd.height=1920
+            hw.lcd.density=420
+            hw.keyboard=yes
+            hw.gpu.enabled=yes
+            hw.gpu.mode=swiftshader_indirect
+            CFG
+            sed -i 's/^            //' "$AVD_DIR/chiroot.avd/config.ini"
+          fi
+          if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
+            echo "::error::AVD tetap tidak ada"
+            ls -la "$HOME/.android/avd" | while IFS= read -r l; do echo "::error::dir: $l"; done
             exit 1
           fi
+          echo "::notice::AVD siap: $(cat "$HOME/.android/avd/chiroot.ini" | tr '\n' ' ')"
           "$EMULATOR_BIN" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
             -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
             > emulator.log 2>&1 &
