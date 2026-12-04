@@ -261,28 +261,56 @@ jobs:
           path: shot-*.png
           if-no-files-found: ignore
 
-      # Publish shots to a dedicated branch (Contents API — no git auth dance)
-      # so they are viewable on github.com from any environment.
+      # Publish shots to a dedicated branch (REST via curl+python3 — no gh/git
+      # dependency) so they are viewable on github.com from any environment.
       - name: Publish screenshots to ci-screenshots branch
         if: success()
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          echo "::notice::publish: membuat/memperbarui branch ci-screenshots"
-          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/refs/heads/ci-screenshots" >/dev/null 2>&1; then
-            MAIN_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" --jq .sha)
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
-              -f ref="refs/heads/ci-screenshots" -f sha="$MAIN_SHA" \
-              || true
+          API="https://api.github.com"
+          AUTH="Authorization: Bearer $GITHUB_TOKEN"
+          ACCT="Accept: application/vnd.github+json"
+          echo "::notice::publish: siapkan branch ci-screenshots"
+          CODE=$(curl -sS -o /tmp/ref.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+            "$API/repos/${GITHUB_REPOSITORY}/git/ref/refs/heads/ci-screenshots" || echo 000)
+          if [ "$CODE" != "200" ]; then
+            SHA=$(curl -sS -H "$AUTH" -H "$ACCT" \
+              "$API/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['sha'])")
+            CREATE=$(curl -sS -o /tmp/create.json -w "%{http_code}" -X POST -H "$AUTH" -H "$ACCT" \
+              -H "Content-Type: application/json" \
+              "$API/repos/${GITHUB_REPOSITORY}/git/refs" \
+              -d "{\"ref\":\"refs/heads/ci-screenshots\",\"sha\":\"$SHA\"}")
+            echo "::notice::create ref HTTP $CREATE"
+            if [ "$CREATE" != "201" ] && [ "$CREATE" != "422" ]; then
+              cat /tmp/create.json
+              exit 1
+            fi
           fi
           for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png; do
-            CONTENT=$(base64 -w0 "$f")
-            gh api -X PUT "repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
-              -f message="UI ${f} — run ${GITHUB_RUN_ID}" \
-              -f branch="ci-screenshots" \
-              -f content="$CONTENT" >/dev/null
-            echo "::notice::publish: ${f} OK"
+            base64 -w0 "$f" > /tmp/content.b64
+            MSG="UI ${f} — run ${GITHUB_RUN_ID}" \
+            CONTENT_FILE=/tmp/content.b64 \
+            python3 -c "
+          import json, os
+          body = {
+            'message': os.environ['MSG'],
+            'content': open(os.environ['CONTENT_FILE']).read().strip(),
+            'branch': 'ci-screenshots'
+          }
+          open('/tmp/body.json', 'w').write(json.dumps(body))
+          "
+            PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
+              -H "Content-Type: application/json" \
+              "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
+              --data-binary @/tmp/body.json)
+            echo "::notice::publish: $f -> HTTP $PUT"
+            if [ "$PUT" != "200" ] && [ "$PUT" != "201" ]; then
+              cat /tmp/put.json
+              exit 1
+            fi
           done
           echo "::notice::Screenshots published → branch ci-screenshots"
