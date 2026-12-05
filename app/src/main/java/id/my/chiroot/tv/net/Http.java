@@ -156,7 +156,8 @@ public final class Http {
                     }
                 }
                 final int code = response.code();
-                MAIN.post(() -> cb.onResult(code, parsed, null));
+                final Object result = parsed;
+                MAIN.post(() -> cb.onResult(code, result, null));
                 response.close();
             }
         });
