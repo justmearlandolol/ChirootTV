@@ -11,7 +11,7 @@
 
     <!-- Login -->
     <string name="login_title">Scan QR Code untuk Masuk</string>
-    <string name="login_subtitle">Pindai kode di bawah dari HP yang sudah login Chiroot agar masuk otomatis tanpa mengetik akun.</string>
+    <string name="login_subtitle">Pindai dari HP yang sudah login Chiroot untuk masuk otomatis.</string>
     <string name="login_pair_code_label">Kode keamanan</string>
     <string name="login_timer_label">Berlaku</string>
     <string name="login_help">Buka Chiroot di HP → Settings → \"Buka Kamera untuk Scan\", lalu arahkan ke QR ini.</string>

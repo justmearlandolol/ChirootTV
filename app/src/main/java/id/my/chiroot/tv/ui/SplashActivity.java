@@ -26,12 +26,15 @@ import id.my.chiroot.tv.auth.AuthManager;
 public class SplashActivity extends AppCompatActivity {
 
     private static final long RESTORE_TIMEOUT_MS = 15_000L;
+    /** Always show the splash for at least this long (no jarring flash). */
+    private static final long MIN_SPLASH_MS = 1_500L;
 
     /** Keystore init must never touch the main thread. */
     private static final ExecutorService BG = Executors.newCachedThreadPool();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean settled;
+    private long startedAtMs;
 
     private View loading;
     private View errorPanel;
@@ -40,6 +43,7 @@ public class SplashActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        startedAtMs = android.os.SystemClock.uptimeMillis();
         setContentView(R.layout.activity_splash);
 
         loading = findViewById(R.id.splash_loading);
@@ -82,19 +86,27 @@ public class SplashActivity extends AppCompatActivity {
                         return;
                     }
                     settled = true;
-                    switch (result) {
-                        case OK:
-                            openMain();
-                            break;
-                        case NO_SESSION:
-                            openLogin(null);
-                            break;
-                        case NETWORK_ERROR:
-                            showError(message == null
-                                    ? getString(R.string.splash_error_network)
-                                    : message);
-                            break;
-                    }
+                    // Respect the minimum splash display time before routing.
+                    long elapsed = android.os.SystemClock.uptimeMillis() - startedAtMs;
+                    long wait = Math.max(0L, MIN_SPLASH_MS - elapsed);
+                    handler.postDelayed(() -> {
+                        if (isFinishing()) {
+                            return;
+                        }
+                        switch (result) {
+                            case OK:
+                                openMain();
+                                break;
+                            case NO_SESSION:
+                                openLogin(null);
+                                break;
+                            case NETWORK_ERROR:
+                                showError(message == null
+                                        ? getString(R.string.splash_error_network)
+                                        : message);
+                                break;
+                        }
+                    }, wait);
                 })));
     }
 
