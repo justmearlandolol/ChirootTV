@@ -379,9 +379,11 @@ jobs:
           echo "::notice::shot-10 ok ($(stat -c%s shot-10-playlist-detail.png) bytes)"
 
           # --- shot-11: Google OAuth launch (real authorize URL) ---
-          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.LoginActivity
-          sleep 2
-          timeout 15 "$ADB_BIN" shell input keyevent 23   # focus defaults to Google
+          # LoginActivity is (correctly) not exported — route through Splash:
+          # fresh install has no session → NO_SESSION → Login, focus = Google.
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+          sleep 6
+          timeout 15 "$ADB_BIN" shell input keyevent 23   # ENTER on Google button
           sleep 4
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
           echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
