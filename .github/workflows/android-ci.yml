@@ -239,18 +239,18 @@ jobs:
           echo "::notice::APK terinstall"
           # Splash (session restore in progress)
           timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
-          # Tunggu sampai frame pertama splash benar-benar digambar.
+          # Tunggu logcat "Displayed ...SplashActivity" = frame pertama gambar.
           shown=0
-          for i in $(seq 1 40); do
-            if timeout 10 "$ADB_BIN" shell dumpsys activity activities 2>/dev/null \
-              | grep -q "Displayed id.my.chiroot.tv"; then
+          for i in $(seq 1 80); do
+            if timeout 10 "$ADB_BIN" logcat -d -t 200 2>/dev/null \
+              | grep -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
               shown=1
               break
             fi
             sleep 0.25
           done
           echo "::notice::splash displayed=$shown"
-          sleep 0.4
+          sleep 0.3
           timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
             | while IFS= read -r l; do echo "::notice::focus@shot1: $l"; done
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
