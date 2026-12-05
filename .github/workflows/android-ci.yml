@@ -75,6 +75,7 @@ jobs:
         shell: bash
         run: |
           set -e
+          trap 'echo "::error::APK publish failed: ${BASH_COMMAND} (exit $?)"' ERR
           APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK_SRC"
           ls -la "$APK_SRC"
