@@ -239,18 +239,20 @@ jobs:
           echo "::notice::APK terinstall"
           # Splash (session restore in progress)
           timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
-          # Tunggu logcat "Displayed ...SplashActivity" = frame pertama gambar.
+          # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh, bukan -t200)
+          # dengan batas wall-clock agar shot tetap sebelum route (min splash3.5s).
           shown=0
-          for i in $(seq 1 80); do
-            if timeout 10 "$ADB_BIN" logcat -d -t 200 2>/dev/null \
-              | grep -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
+          start_ms=$(date +%s%3N)
+          while [ $(( $(date +%s%3N) - start_ms )) -lt 2400 ]; do
+            if timeout 5 "$ADB_BIN" logcat -d 2>/dev/null \
+              | grep -m1 -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
               shown=1
               break
             fi
-            sleep 0.25
+            sleep 0.2
           done
           echo "::notice::splash displayed=$shown"
-          sleep 0.3
+          sleep 0.2
           timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
             | while IFS= read -r l; do echo "::notice::focus@shot1: $l"; done
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
@@ -273,6 +275,16 @@ jobs:
           sleep 4
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4-songs.png
           echo "::notice::shot-4 ok ($(stat -c%s shot-4-songs.png) bytes)"
+          # Prove grid focus: RIGHT → search, DOWN → kartu lagu (lime ring)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4b-focus-grid.png
+          echo "::notice::shot-4b ok ($(stat -c%s shot-4b-focus-grid.png) bytes)"
+          # Reset shell (fresh instance → nav focus default Songs)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 2.5
           # D-pad DOWN + ENTER → My Songs (honest guest state)
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.5
@@ -311,6 +323,9 @@ jobs:
           sleep 0.8
           timeout 15 "$ADB_BIN" shell input text Snowman
           sleep 2
+          # Tutup keyboard agar hasil query yang terlihat (bukan IME)
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.6
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-9-search.png
           echo "::notice::shot-9 ok ($(stat -c%s shot-9-search.png) bytes)"
           # Playlist detail via deep link (real public playlist id)
@@ -383,9 +398,9 @@ jobs:
             fi
           fi
           for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png \
-                   shot-4-songs.png shot-5-mysongs.png shot-6-discover.png \
-                   shot-7-playlists.png shot-8-settings.png shot-9-search.png \
-                   shot-10-playlist-detail.png; do
+                   shot-4-songs.png shot-4b-focus-grid.png shot-5-mysongs.png \
+                   shot-6-discover.png shot-7-playlists.png shot-8-settings.png \
+                   shot-9-search.png shot-10-playlist-detail.png; do
             # Contents API butuh 'sha' blob lama saat file sudah ada.
             GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
               "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)

@@ -27,7 +27,7 @@ public class SplashActivity extends AppCompatActivity {
 
     private static final long RESTORE_TIMEOUT_MS = 15_000L;
     /** Always show the splash for at least this long (no jarring flash). */
-    private static final long MIN_SPLASH_MS = 3_000L;
+    private static final long MIN_SPLASH_MS = 3_500L;
 
     /** Keystore init must never touch the main thread. */
     private static final ExecutorService BG = Executors.newCachedThreadPool();
