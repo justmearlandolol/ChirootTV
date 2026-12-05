@@ -94,7 +94,10 @@ public class DiscoverFragment extends Fragment {
                 }
             }
             adapter.replace(songs);
-            heroCount.setText(String.format(Locale.US, "%1$d lagu publik",
+            // Halaman penuh = batas bawah; jumlah total tidak diambil di sini.
+            heroCount.setText(String.format(Locale.US,
+                    songs.size() >= ChirootApi.PAGE_SIZE ? "%1$d+ lagu publik"
+                            : "%1$d lagu publik",
                     songs.size()));
             if (songs.isEmpty()) {
                 state.setVisibility(View.VISIBLE);
