@@ -71,7 +71,9 @@ jobs:
           if-no-files-found: error
 
       - name: Publish APK to ci-artifacts branch
-        if: success()
+        # Push runs only — PR runs would race the same branch (retry below
+        # still guards against quick successive push runs).
+        if: success() && github.event_name != 'pull_request'
         shell: bash
         run: |
           set -e
@@ -81,7 +83,7 @@ jobs:
           ls -la "$APK_SRC"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Local branch: existing remote branch wins, else start from this build.
+          MSG="APK: debug build ${GITHUB_SHA} (Milestone C owner testing)"
           rm -f ChirootTV-debug.apk
           if git fetch origin +ci-artifacts:ci-artifacts 2>/dev/null; then
             echo "ci-artifacts branch fetched"
@@ -91,14 +93,25 @@ jobs:
           fi
           git checkout ci-artifacts
           cp "$APK_SRC" ChirootTV-debug.apk
-          git add -f ChirootTV-debug.apk   # *.apk is gitignored — force-add artifact
-          if git diff --cached --quiet; then
-            echo "APK unchanged — nothing to publish"
-          else
-            git commit -m "APK: debug build ${GITHUB_SHA} (Milestone C owner testing)"
-            git push origin ci-artifacts
-            echo "APK published → branch ci-artifacts"
-          fi
+          for attempt in 1 2 3; do
+            git add -f ChirootTV-debug.apk   # *.apk is gitignored — force-add
+            if git diff --cached --quiet; then
+              echo "APK unchanged — nothing to publish"
+              break
+            fi
+            git commit -m "$MSG"
+            if git push origin ci-artifacts; then
+              echo "APK published → branch ci-artifacts"
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::push rejected after3 attempts"
+              exit 1
+            fi
+            echo "::warning::push rejected (attempt $attempt) — reset to remote tip"
+            git fetch origin ci-artifacts
+            git reset --hard origin/ci-artifacts
+          done
 
   screenshots:
     name: Emulator screenshots (splash + login)
