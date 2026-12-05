@@ -258,6 +258,7 @@ jobs:
         shell: bash
         run: |
           set -e
+          trap 'echo "::error::capture failed: ${BASH_COMMAND} (exit $?)"' ERR
           echo "::notice::devices: $($ADB_BIN devices | tr '\n' '|')"
           timeout 15 "$ADB_BIN" kill-server || true
           timeout 15 "$ADB_BIN" start-server || true
@@ -285,8 +286,10 @@ jobs:
           # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh) — splash
           # hanya route setelah frame pertama + grace400ms, jadi aman sampai6s.
           shown=0
+          # Fallback bila "Displayed" telat tercatat: shot di ~4.65s — masih
+          # sebelum route (MIN_SPLASH_MS =5s floor).
           start_ms=$(date +%s%3N)
-          while [ $(( $(date +%s%3N) - start_ms )) -lt 6000 ]; do
+          while [ $(( $(date +%s%3N) - start_ms )) -lt 4500 ]; do
             if timeout 5 "$ADB_BIN" logcat -d 2>/dev/null \
               | grep -m1 -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
               shown=1
@@ -388,8 +391,8 @@ jobs:
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
           echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
           timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
-            | grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" \
-            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done
+            | { grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" || true; } \
+            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done || true
           timeout 15 "$ADB_BIN" shell input keyevent 4    # back from browser
           sleep 1
 
@@ -400,8 +403,8 @@ jobs:
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-12-callback.png
           echo "::notice::shot-12 ok ($(stat -c%s shot-12-callback.png) bytes)"
           timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
-            | grep -E "ChirootAuthCallback|PKCE|token|invalid" \
-            | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done
+            | { grep -E "ChirootAuthCallback|PKCE|token|invalid" || true; } \
+            | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done || true
           ls -la shot-*.png
 
       - name: Collect crash diagnostics

@@ -26,8 +26,12 @@ import id.my.chiroot.tv.auth.AuthManager;
 public class SplashActivity extends AppCompatActivity {
 
     private static final long RESTORE_TIMEOUT_MS = 15_000L;
-    /** Always show the splash for at least this long (no jarring flash). */
-    private static final long MIN_SPLASH_MS = 3_500L;
+    /**
+     * Always show the splash for at least this long (no jarring flash).
+     *5s also guarantees a screenshot window on slow emulator boots where the
+     * first frame can land ~3s after launch.
+     */
+    private static final long MIN_SPLASH_MS = 5_000L;
 
     /** Keystore init must never touch the main thread. */
     private static final ExecutorService BG = Executors.newCachedThreadPool();
