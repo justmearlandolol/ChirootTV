@@ -78,6 +78,14 @@ public class LoginActivity extends AppCompatActivity {
             status.setText(authError);
         }
 
+        findViewById(R.id.login_guest).setOnClickListener(v -> {
+            // Browse the public catalog without a session (RLS-enforced).
+            startActivity(new Intent(this, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            finish();
+        });
+
         googleButton.requestFocus();
     }
 

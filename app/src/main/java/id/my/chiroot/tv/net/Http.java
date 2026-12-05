@@ -3,6 +3,7 @@ package id.my.chiroot.tv.net;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -40,6 +41,17 @@ public final class Http {
         void onResult(int code, JSONObject body, String transportError);
     }
 
+    /**
+     * Generic callback for endpoints that return either a JSON array
+     * (PostgREST list/DELETE/PATCH with representation) or a JSON object
+     * (errors, single-row POST, RPC). {@code json} is a
+     * {@link JSONArray} or {@link JSONObject}, or {@code null} on parse
+     * failure / transport error.
+     */
+    public interface RawCallback {
+        void onResult(int code, Object json, String transportError);
+    }
+
     private Http() {
     }
 
@@ -55,6 +67,23 @@ public final class Http {
         Request.Builder builder = new Request.Builder().url(url).get();
         applyHeaders(builder, headers);
         enqueue(builder.build(), cb);
+    }
+
+    /** Generic request with optional JSON body; parses arrays AND objects. */
+    public static void request(String method, String url, Map<String, String> headers,
+                               JSONObject body, RawCallback cb) {
+        Request.Builder builder = new Request.Builder().url(url);
+        if (body == null && ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method))) {
+            body = new JSONObject();
+        }
+        if (body != null) {
+            builder.method(method.toUpperCase(),
+                    RequestBody.create(body.toString(), JSON));
+        } else {
+            builder.method(method.toUpperCase(), null);
+        }
+        applyHeaders(builder, headers);
+        enqueueRaw(builder.build(), cb);
     }
 
     private static void applyHeaders(Request.Builder builder, Map<String, String> headers) {
@@ -92,6 +121,42 @@ public final class Http {
                 final int code = response.code();
                 final JSONObject body = json;
                 MAIN.post(() -> cb.onResult(code, body, null));
+                response.close();
+            }
+        });
+    }
+
+    private static void enqueueRaw(Request request, RawCallback cb) {
+        CLIENT.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                MAIN.post(() -> cb.onResult(0, null,
+                        e.getMessage() == null ? "Jaringan bermasalah" : e.getMessage()));
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                String text = null;
+                try {
+                    text = response.body() != null ? response.body().string() : null;
+                } catch (IOException ignored) {
+                    // fall through to null body
+                }
+                Object parsed = null;
+                if (text != null && !text.isEmpty()) {
+                    String trimmed = text.trim();
+                    try {
+                        if (trimmed.startsWith("[")) {
+                            parsed = new JSONArray(trimmed);
+                        } else {
+                            parsed = new JSONObject(trimmed);
+                        }
+                    } catch (Exception ignored) {
+                        // non-JSON body — leave null
+                    }
+                }
+                final int code = response.code();
+                MAIN.post(() -> cb.onResult(code, parsed, null));
                 response.close();
             }
         });

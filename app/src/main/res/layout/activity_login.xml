@@ -147,6 +147,22 @@
                 android:layout_marginStart="18dp"
                 android:text="@string/action_reload_qr" />
         </LinearLayout>
+
+        <!-- Guest browsing — public catalog only, RLS-enforced (TV convenience). -->
+        <TextView
+            android:id="@+id/login_guest"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/nav_item"
+            android:focusable="true"
+            android:paddingStart="18dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="10dp"
+            android:text="@string/login_guest"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
     </LinearLayout>
 
     <!-- Right pane: QR card -->

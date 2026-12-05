@@ -1,0 +1,111 @@
+package id.my.chiroot.tv.ui;
+
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import id.my.chiroot.tv.R;
+import id.my.chiroot.tv.auth.AuthManager;
+import id.my.chiroot.tv.data.ChirootApi;
+import id.my.chiroot.tv.data.Song;
+import id.my.chiroot.tv.ui.adapters.SongAdapter;
+
+/**
+ * Discover — newest public songs as recommendations ("Rekomendasi Untuk
+ * Kamu"), exactly the website Discover data source ({@code fetchPublicSongs}
+ * sorted newest). Hero count reflects the real catalog size.
+ */
+public class DiscoverFragment extends Fragment {
+
+    private int generation;
+    private SongAdapter adapter;
+    private TextView state;
+    private TextView heroCount;
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_discover, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        state = view.findViewById(R.id.discover_state);
+        heroCount = view.findViewById(R.id.discover_hero_count);
+
+        adapter = new SongAdapter(this::onSongClick, dp(190));
+        RecyclerView row = view.findViewById(R.id.discover_row);
+        row.setLayoutManager(new LinearLayoutManager(requireContext(),
+                RecyclerView.HORIZONTAL, false));
+        row.setAdapter(adapter);
+
+        view.findViewById(R.id.discover_hero).setOnClickListener(v ->
+                Toast.makeText(requireContext(), R.string.playback_coming_soon,
+                        Toast.LENGTH_SHORT).show());
+
+        load();
+    }
+
+    private void onSongClick(Song song) {
+        Toast.makeText(requireContext(), R.string.playback_coming_soon,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private String bearer() {
+        AuthManager auth = AuthManager.get(requireContext());
+        return auth.current() == null ? null : auth.current().accessToken;
+    }
+
+    private void load() {
+        final int gen = ++generation;
+        state.setVisibility(View.VISIBLE);
+        state.setText(R.string.discover_loading);
+        ChirootApi.fetchPublicSongs("newest", "", 0, bearer(), (rows, message) -> {
+            if (gen != generation || !isAdded()) {
+                return;
+            }
+            if (rows == null) {
+                state.setVisibility(View.VISIBLE);
+                state.setText(getString(R.string.discover_error)
+                        + (message == null ? "" : " — " + message));
+                return;
+            }
+            List<Song> songs = new ArrayList<>();
+            for (JSONObject row : rows) {
+                Song song = Song.fromJson(row);
+                if (song != null) {
+                    songs.add(song);
+                }
+            }
+            adapter.replace(songs);
+            heroCount.setText(String.format(Locale.US, "%1$d lagu publik",
+                    songs.size()));
+            if (songs.isEmpty()) {
+                state.setVisibility(View.VISIBLE);
+                state.setText(R.string.discover_empty);
+            } else {
+                state.setVisibility(View.GONE);
+            }
+        });
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}

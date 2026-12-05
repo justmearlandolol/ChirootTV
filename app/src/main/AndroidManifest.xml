@@ -41,10 +41,13 @@
             android:exported="false"
             android:screenOrientation="landscape" />
 
-        <!-- Placeholder home after login (full UI lands in milestone C). -->
+        <!-- TV shell (Songs / My Songs / Discover / Playlist / Settings).
+             exported so TV launchers & shortcuts can deep-link
+             (e.g. --es open_playlist <id>); the screen itself only reads
+             public data for guests and the local session for owners. -->
         <activity
             android:name=".ui.MainActivity"
-            android:exported="false"
+            android:exported="true"
             android:screenOrientation="landscape" />
 
         <!-- Supabase OAuth PKCE callback: chiroottv://auth-callback?code=... -->

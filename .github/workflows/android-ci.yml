@@ -266,6 +266,59 @@ jobs:
           sleep 1
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
           echo "::notice::shot-3 ok ($(stat -c%s shot-3-login-focus.png) bytes)"
+
+          # ===== Milestone C: shell + every screen (guest mode, real data) =====
+          # Songs (public catalog, loaded from Supabase)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4-songs.png
+          echo "::notice::shot-4 ok ($(stat -c%s shot-4-songs.png) bytes)"
+          # D-pad DOWN + ENTER → My Songs (honest guest state)
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-5-mysongs.png
+          echo "::notice::shot-5 ok ($(stat -c%s shot-5-mysongs.png) bytes)"
+          # DOWN + ENTER → Discover
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-6-discover.png
+          echo "::notice::shot-6 ok ($(stat -c%s shot-6-discover.png) bytes)"
+          # DOWN + ENTER → Playlists (public list)
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-7-playlists.png
+          echo "::notice::shot-7 ok ($(stat -c%s shot-7-playlists.png) bytes)"
+          # DOWN + ENTER → Settings
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-8-settings.png
+          echo "::notice::shot-8 ok ($(stat -c%s shot-8-settings.png) bytes)"
+          # Back to Songs (UP×4 + ENTER), RIGHT to search, type a real title
+          for i in 1 2 3 4; do timeout 10 "$ADB_BIN" shell input keyevent 19; sleep 0.3; done
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          timeout 15 "$ADB_BIN" shell input text Snowman
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-9-search.png
+          echo "::notice::shot-9 ok ($(stat -c%s shot-9-search.png) bytes)"
+          # Playlist detail via deep link (real public playlist id)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity \
+            --es open_playlist 4d10063f-a43d-44d2-9620-20ef4625f6eb
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-10-playlist-detail.png
+          echo "::notice::shot-10 ok ($(stat -c%s shot-10-playlist-detail.png) bytes)"
           ls -la shot-*.png
 
       - name: Collect crash diagnostics
@@ -329,7 +382,10 @@ jobs:
               exit 1
             fi
           fi
-          for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png; do
+          for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png \
+                   shot-4-songs.png shot-5-mysongs.png shot-6-discover.png \
+                   shot-7-playlists.png shot-8-settings.png shot-9-search.png \
+                   shot-10-playlist-detail.png; do
             # Contents API butuh 'sha' blob lama saat file sudah ada.
             GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
               "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)

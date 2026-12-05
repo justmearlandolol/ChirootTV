@@ -42,6 +42,17 @@ public final class Supabase {
                 apiHeaders(bearer), params == null ? new JSONObject() : params, cb);
     }
 
+    /** GET &lt;path&gt; (path includes /rest/v1/... + query) — JSON array responses. */
+    public static void getRaw(String path, String bearer, Http.RawCallback cb) {
+        Http.request("GET", baseUrl() + path, apiHeaders(bearer), null, cb);
+    }
+
+    /** Generic REST verb (GET/POST/PATCH/DELETE) with optional body — raw JSON. */
+    public static void sendRaw(String method, String path, JSONObject body,
+                               String bearer, Http.RawCallback cb) {
+        Http.request(method, baseUrl() + path, apiHeaders(bearer), body, cb);
+    }
+
     /**
      * Exchange the one-time magic-link token returned by
      * {@code qr_login_client_claim} for a real session — website:
