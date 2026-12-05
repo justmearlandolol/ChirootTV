@@ -409,8 +409,9 @@ jobs:
               OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
             fi
             base64 -w0 "$f" > /tmp/content.b64
-            MSG="UI ${f} — run ${GITHUB_RUN_ID}" \
-            CONTENT_FILE=/tmp/content.b64 \
+            MSG="UI ${f} — run ${GITHUB_RUN_ID}"
+            CONTENT_FILE=/tmp/content.b64
+            export MSG CONTENT_FILE
             OLD_SHA="$OLD_SHA" \
             python3 -c "
           import json, os
@@ -440,7 +441,7 @@ jobs:
               if [ "$GET" = "200" ]; then
                 OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
               fi
-              python3 -c "
+              OLD_SHA="$OLD_SHA" python3 -c "
           import json, os
           body = {
             'message': os.environ['MSG'],
