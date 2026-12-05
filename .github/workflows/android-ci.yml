@@ -73,60 +73,31 @@ jobs:
       - name: Publish APK to ci-artifacts branch
         if: success()
         shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
-          python3 - <<'PYEOF'
-          import base64, json, os, sys, urllib.request, urllib.error
-
-          def gh(url, data=None):
-              req = urllib.request.Request(
-                  url,
-                  data=json.dumps(data).encode() if data is not None else None,
-                  method="POST" if data is not None else "GET",
-                  headers={
-                      "Accept": "application/vnd.github+json",
-                      "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
-                      "X-GitHub-Api-Version": "2022-11-28",
-                      "Content-Type": "application/json",
-                  },
-              )
-              try:
-                  with urllib.request.urlopen(req) as resp:
-                      return json.load(resp)
-              except urllib.error.HTTPError as e:
-                  print("HTTP", e.code, url, e.read().decode(errors="replace")[:400],
-                        file=sys.stderr)
-                  raise
-
-          apk = "app/build/outputs/apk/debug/app-debug.apk"
-          content = base64.b64encode(open(apk, "rb").read()).decode()
-          url = ("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"]
-                 + "/contents/ChirootTV-debug.apk")
-          sha = None
-          try:
-              sha = gh(url + "?ref=ci-artifacts")["sha"]
-          except urllib.error.HTTPError as e:
-              if e.code != 404:
-                  raise
-          payload = {
-              "message": "debug APK (Milestone C owner testing)",
-              "content": content,
-              "branch": "ci-artifacts",
-          }
-          if sha:
-              payload["sha"] = sha
-          try:
-              gh(url, data=payload)
-          except urllib.error.HTTPError as e:
-              if e.code in (409, 422):
-                  payload["sha"] = gh(url + "?ref=ci-artifacts")["sha"]
-                  gh(url, data=payload)
-              else:
-                  raise
-          print("APK published to ci-artifacts")
-          PYEOF
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK_SRC"
+          ls -la "$APK_SRC"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Local branch: existing remote branch wins, else start from this build.
+          rm -f ChirootTV-debug.apk
+          if git fetch origin +ci-artifacts:ci-artifacts 2>/dev/null; then
+            echo "ci-artifacts branch fetched"
+          else
+            git branch ci-artifacts HEAD
+            echo "ci-artifacts branch created from HEAD"
+          fi
+          git checkout ci-artifacts
+          cp "$APK_SRC" ChirootTV-debug.apk
+          git add ChirootTV-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged — nothing to publish"
+          else
+            git commit -m "APK: debug build ${GITHUB_SHA} (Milestone C owner testing)"
+            git push origin ci-artifacts
+            echo "APK published → branch ci-artifacts"
+          fi
 
   screenshots:
     name: Emulator screenshots (splash + login)
