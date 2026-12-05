@@ -64,9 +64,11 @@ public class PlaylistDetailFragment extends Fragment {
         state = view.findViewById(R.id.pl_detail_state);
         deleteBtn = view.findViewById(R.id.pl_detail_delete);
 
-        adapter = new TrackAdapter((item, position) ->
-                Toast.makeText(requireContext(), R.string.playback_coming_soon,
-                        Toast.LENGTH_SHORT).show());
+        adapter = new TrackAdapter((item, position) -> {
+            if (item != null && item.song != null) {
+                SongActions.show(this, item.song, item, current, this::load);
+            }
+        });
         RecyclerView tracks = view.findViewById(R.id.pl_detail_tracks);
         tracks.setLayoutManager(new LinearLayoutManager(requireContext()));
         tracks.setAdapter(adapter);

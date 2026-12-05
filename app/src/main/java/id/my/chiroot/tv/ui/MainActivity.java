@@ -162,6 +162,18 @@ public class MainActivity extends AppCompatActivity {
         highlight();
     }
 
+    /** My Songs → Liked / Uploads list (SongsFragment modes). */
+    public void openSongsMode(String mode) {
+        showingDetail = false;
+        // Nav highlight stays on My Songs (the source tab).
+        getSupportFragmentManager().popBackStack();
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.main_container, SongsFragment.newInstance(mode))
+                .addToBackStack("songs-mode")
+                .commit();
+    }
+
     public void openPlaylistDetail(String playlistId) {
         showingDetail = true;
         getSupportFragmentManager()

@@ -133,4 +133,27 @@
     <!-- Auth callback -->
     <string name="auth_callback_exchange">Memverifikasi sesi aman…</string>
     <string name="auth_callback_failed">Login gagal. Silakan coba lagi.</string>
+
+    <!-- Song action sheet (like / playlist, website parity) -->
+    <string name="action_like_add">♡ Tambah ke Liked Songs</string>
+    <string name="action_like_remove">♥ Hapus dari Liked Songs</string>
+    <string name="action_add_playlist">Tambah ke playlist…</string>
+    <string name="action_remove_playlist">Hapus dari playlist</string>
+    <string name="action_pick_playlist">Pilih playlist</string>
+    <string name="action_no_playlists">Belum ada playlist — buat dulu di tab Playlist.</string>
+    <string name="action_sign_in">Masuk untuk suka &amp; playlist</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_failed">Gagal</string>
+    <string name="toast_liked_added">Ditambahkan ke Liked Songs</string>
+    <string name="toast_liked_removed">Dihapus dari Liked Songs</string>
+    <string name="toast_added_playlist">Ditambahkan ke playlist</string>
+    <string name="toast_removed_playlist">Dihapus dari playlist</string>
+
+    <!-- Liked / Uploads views (opened from My Songs) -->
+    <string name="liked_title">Liked Songs</string>
+    <string name="liked_sub">Lagu yang kamu sukai</string>
+    <string name="uploads_title">Uploads</string>
+    <string name="uploads_sub">Lagu yang kamu unggah</string>
+    <string name="liked_empty">Belum ada lagu yang disukai.</string>
+    <string name="uploads_empty">Belum ada lagu yang diunggah.</string>
 </resources>

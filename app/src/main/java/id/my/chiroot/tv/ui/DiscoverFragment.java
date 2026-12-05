@@ -63,8 +63,7 @@ public class DiscoverFragment extends Fragment {
     }
 
     private void onSongClick(Song song) {
-        Toast.makeText(requireContext(), R.string.playback_coming_soon,
-                Toast.LENGTH_SHORT).show();
+        SongActions.show(this, song, null, null, null);
     }
 
     private String bearer() {

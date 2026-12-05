@@ -75,12 +75,18 @@ public class MySongsFragment extends Fragment {
                 RecyclerView.HORIZONTAL, false));
         playlistsRow.setAdapter(playlistAdapter);
 
-        view.findViewById(R.id.mysongs_liked_card).setOnClickListener(v ->
-                Toast.makeText(requireContext(), R.string.playback_coming_soon,
-                        Toast.LENGTH_SHORT).show());
-        view.findViewById(R.id.mysongs_uploads_card).setOnClickListener(v ->
-                Toast.makeText(requireContext(), R.string.playback_coming_soon,
-                        Toast.LENGTH_SHORT).show());
+        view.findViewById(R.id.mysongs_liked_card).setOnClickListener(v -> {
+            MainActivity host = host();
+            if (host != null) {
+                host.openSongsMode(SongsFragment.MODE_LIKED);
+            }
+        });
+        view.findViewById(R.id.mysongs_uploads_card).setOnClickListener(v -> {
+            MainActivity host = host();
+            if (host != null) {
+                host.openSongsMode(SongsFragment.MODE_UPLOADS);
+            }
+        });
         view.findViewById(R.id.mysongs_see_all).setOnClickListener(v -> {
             MainActivity host = host();
             if (host != null) {

@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,22 +24,34 @@ import java.util.List;
 
 import id.my.chiroot.tv.R;
 import id.my.chiroot.tv.auth.AuthManager;
+import id.my.chiroot.tv.auth.Session;
 import id.my.chiroot.tv.data.ChirootApi;
 import id.my.chiroot.tv.data.Song;
 import id.my.chiroot.tv.ui.adapters.SongAdapter;
 
 /**
- * Songs — the full public catalog ("Semua lagu di Chiroot"). Same query as
- * the website's {@code fetchPublicSongs}: visibility=public, search across
- * title/owner_name, sort newest/oldest/title, pages of 24 with load-more.
+ * Songs — three modes (website parity):
+ * <ul>
+ *   <li>{@code all} — the full public catalog ("Semua lagu di Chiroot"):
+ *       visibility=public, search title/owner_name, sort, pages of 24.</li>
+ *   <li>{@code liked} — the signed-in user's Liked Songs (song_likes join).</li>
+ *   <li>{@code uploads} — the signed-in user's uploads (owner_id query).</li>
+ * </ul>
+ * Modes {@code liked}/{@code uploads} show a Kembali button back to My Songs.
  */
 public class SongsFragment extends Fragment {
 
+    public static final String MODE_ALL = "all";
+    public static final String MODE_LIKED = "liked";
+    public static final String MODE_UPLOADS = "uploads";
+
+    private static final String ARG_MODE = "mode";
     private static final String[] SORTS = {"newest", "oldest", "title"};
     private static final int[] SORT_LABELS = {
             R.string.sort_newest, R.string.sort_oldest, R.string.sort_title};
 
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private String mode = MODE_ALL;
     private String sort = "newest";
     private String search = "";
     private int offset;
@@ -54,6 +65,14 @@ public class SongsFragment extends Fragment {
     private EditText searchInput;
     private View searchRow;
 
+    public static SongsFragment newInstance(String mode) {
+        SongsFragment fragment = new SongsFragment();
+        Bundle args = new Bundle();
+        args.putString(ARG_MODE, mode);
+        fragment.setArguments(args);
+        return fragment;
+    }
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -63,6 +82,9 @@ public class SongsFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        if (getArguments() != null) {
+            mode = getArguments().getString(ARG_MODE, MODE_ALL);
+        }
         state = view.findViewById(R.id.songs_state);
         loadMore = view.findViewById(R.id.songs_load_more);
         sortBtn = view.findViewById(R.id.songs_sort_btn);
@@ -78,6 +100,22 @@ public class SongsFragment extends Fragment {
         view.findViewById(R.id.songs_search_close).setOnClickListener(v -> closeSearch());
         sortBtn.setOnClickListener(v -> cycleSort());
         loadMore.setOnClickListener(v -> load(false));
+
+        if (!MODE_ALL.equals(mode)) {
+            // Liked / Uploads: fixed list, no sort/search/paging.
+            TextView title = view.findViewById(R.id.songs_title);
+            TextView sub = view.findViewById(R.id.songs_sub);
+            title.setText(MODE_LIKED.equals(mode)
+                    ? R.string.liked_title : R.string.uploads_title);
+            sub.setText(MODE_LIKED.equals(mode)
+                    ? R.string.liked_sub : R.string.uploads_sub);
+            view.findViewById(R.id.songs_back).setVisibility(View.VISIBLE);
+            view.findViewById(R.id.songs_back)
+                    .setOnClickListener(v -> getParentFragmentManager().popBackStack());
+            view.findViewById(R.id.songs_search_btn).setVisibility(View.GONE);
+            sortBtn.setVisibility(View.GONE);
+            loadMore.setVisibility(View.GONE);
+        }
 
         searchInput.addTextChangedListener(new TextWatcher() {
             @Override
@@ -105,8 +143,7 @@ public class SongsFragment extends Fragment {
     }
 
     private void onSongClick(Song song) {
-        Toast.makeText(requireContext(), R.string.playback_coming_soon,
-                Toast.LENGTH_SHORT).show();
+        SongActions.show(this, song, null, null, null);
     }
 
     private void openSearch() {
@@ -136,9 +173,13 @@ public class SongsFragment extends Fragment {
         load(true);
     }
 
+    private Session session() {
+        return AuthManager.get(requireContext()).current();
+    }
+
     private String bearer() {
-        AuthManager auth = AuthManager.get(requireContext());
-        return auth.current() == null ? null : auth.current().accessToken;
+        Session session = session();
+        return session == null ? null : session.accessToken;
     }
 
     private void load(final boolean reset) {
@@ -154,6 +195,57 @@ public class SongsFragment extends Fragment {
             state.setVisibility(View.VISIBLE);
             state.setText(R.string.songs_loading);
         }
+
+        if (!MODE_ALL.equals(mode)) {
+            Session session = session();
+            if (session == null) {
+                loading = false;
+                state.setVisibility(View.VISIBLE);
+                state.setText(R.string.mysongs_need_account);
+                return;
+            }
+            ChirootApi.ListCallback rowsCb = (rows, message) -> {
+                if (gen != generation || !isAdded()) {
+                    return;
+                }
+                loading = false;
+                if (rows == null) {
+                    state.setVisibility(View.VISIBLE);
+                    state.setText(getString(R.string.songs_error)
+                            + (message == null ? "" : " — " + message));
+                    return;
+                }
+                List<Song> songs = new ArrayList<>();
+                for (JSONObject row : rows) {
+                    JSONObject source = row;
+                    if (MODE_LIKED.equals(mode)) {
+                        // song_likes join: {added_at, songs:{…}}
+                        source = row.optJSONObject("songs");
+                    }
+                    if (source == null) {
+                        continue;
+                    }
+                    Song song = Song.fromJson(source);
+                    if (song != null) {
+                        songs.add(song);
+                    }
+                }
+                adapter.replace(songs);
+                state.setVisibility(songs.isEmpty() ? View.VISIBLE : View.GONE);
+                if (songs.isEmpty()) {
+                    state.setText(MODE_LIKED.equals(mode)
+                            ? R.string.liked_empty : R.string.uploads_empty);
+                }
+                loadMore.setVisibility(View.GONE);
+            };
+            if (MODE_LIKED.equals(mode)) {
+                ChirootApi.fetchLikedSongs(session.userId, session.accessToken, rowsCb);
+            } else {
+                ChirootApi.fetchMySongs(session.userId, session.accessToken, rowsCb);
+            }
+            return;
+        }
+
         ChirootApi.fetchPublicSongs(sort, search, offset, bearer(), (rows, message) -> {
             if (gen != generation || !isAdded()) {
                 return;

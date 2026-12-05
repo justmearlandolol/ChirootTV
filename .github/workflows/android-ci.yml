@@ -11,6 +11,8 @@ jobs:
   build:
     name: Build & unit test
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -56,6 +58,75 @@ jobs:
           name: unit-test-report
           path: app/build/reports/tests/
           if-no-files-found: ignore
+
+      # Manual owner-flow testing: ship the debug APK as an artifact AND on
+      # the ci-artifacts branch (direct raw download link, production backend
+      # baked into BuildConfig — no schema changes).
+      - name: Upload debug APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChirootTV-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish APK to ci-artifacts branch
+        if: success()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import base64, json, os, sys, urllib.request, urllib.error
+
+          def gh(url, data=None):
+              req = urllib.request.Request(
+                  url,
+                  data=json.dumps(data).encode() if data is not None else None,
+                  method="POST" if data is not None else "GET",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "Content-Type": "application/json",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req) as resp:
+                      return json.load(resp)
+              except urllib.error.HTTPError as e:
+                  print("HTTP", e.code, url, e.read().decode(errors="replace")[:400],
+                        file=sys.stderr)
+                  raise
+
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          content = base64.b64encode(open(apk, "rb").read()).decode()
+          url = ("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"]
+                 + "/contents/ChirootTV-debug.apk")
+          sha = None
+          try:
+              sha = gh(url + "?ref=ci-artifacts")["sha"]
+          except urllib.error.HTTPError as e:
+              if e.code != 404:
+                  raise
+          payload = {
+              "message": "debug APK (Milestone C owner testing)",
+              "content": content,
+              "branch": "ci-artifacts",
+          }
+          if sha:
+              payload["sha"] = sha
+          try:
+              gh(url, data=payload)
+          except urllib.error.HTTPError as e:
+              if e.code in (409, 422):
+                  payload["sha"] = gh(url + "?ref=ci-artifacts")["sha"]
+                  gh(url, data=payload)
+              else:
+                  raise
+          print("APK published to ci-artifacts")
+          PYEOF
 
   screenshots:
     name: Emulator screenshots (splash + login)
@@ -334,6 +405,29 @@ jobs:
           sleep 4
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-10-playlist-detail.png
           echo "::notice::shot-10 ok ($(stat -c%s shot-10-playlist-detail.png) bytes)"
+
+          # --- shot-11: Google OAuth launch (real authorize URL) ---
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.LoginActivity
+          sleep 2
+          timeout 15 "$ADB_BIN" shell input keyevent 23   # focus defaults to Google
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
+          echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" \
+            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done
+          timeout 15 "$ADB_BIN" shell input keyevent 4    # back from browser
+          sleep 1
+
+          # --- shot-12: deep-link callback (invalid code → PKCE exchange → error state) ---
+          timeout 30 "$ADB_BIN" shell am start -a android.intent.action.VIEW \
+            -d "chiroottv://auth-callback?code=invalid_ci_probe"
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-12-callback.png
+          echo "::notice::shot-12 ok ($(stat -c%s shot-12-callback.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | grep -E "ChirootAuthCallback|PKCE|token|invalid" \
+            | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done
           ls -la shot-*.png
 
       - name: Collect crash diagnostics
@@ -400,7 +494,8 @@ jobs:
           for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png \
                    shot-4-songs.png shot-4b-focus-grid.png shot-5-mysongs.png \
                    shot-6-discover.png shot-7-playlists.png shot-8-settings.png \
-                   shot-9-search.png shot-10-playlist-detail.png; do
+                   shot-9-search.png shot-10-playlist-detail.png \
+                   shot-11-google-oauth.png shot-12-callback.png; do
             # Contents API butuh 'sha' blob lama saat file sudah ada.
             GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
               "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)

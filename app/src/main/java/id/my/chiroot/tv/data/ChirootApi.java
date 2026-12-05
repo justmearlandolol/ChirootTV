@@ -304,6 +304,65 @@ public final class ChirootApi {
                 });
     }
 
+    // --- Likes (website parity: song_likes GET/POST/DELETE) -----------
+
+    public interface IdsCallback {
+        void onIds(java.util.Set<String> ids, String error);
+    }
+
+    /** Current user's liked song ids: {@code song_likes?select=song_id&user_id=eq.U}. */
+    public static void fetchLikedIds(String uid, String bearer, final IdsCallback cb) {
+        Supabase.getRaw(SONG_LIKES + "?select=song_id&user_id=" + enc(uid), bearer,
+                (code, json, transport) -> {
+                    if (transport != null || code >= 400) {
+                        cb.onIds(null, errorMessage(json, code, transport));
+                        return;
+                    }
+                    java.util.Set<String> ids = new java.util.HashSet<>();
+                    for (JSONObject row : toList(json)) {
+                        String id = row.optString("song_id", "");
+                        if (!id.isEmpty()) {
+                            ids.add(id);
+                        }
+                    }
+                    cb.onIds(ids, null);
+                });
+    }
+
+    /** Website like: {@code POST song_likes {user_id, song_id}}. */
+    public static void likeSong(String uid, String songId, String bearer,
+                                final DoneCallback cb) {
+        try {
+            JSONObject body = new JSONObject();
+            body.put("user_id", uid);
+            body.put("song_id", songId);
+            Supabase.sendRaw("POST", SONG_LIKES, body, bearer,
+                    (code, json, transport) -> {
+                        if (transport != null || code >= 400) {
+                            cb.onDone(false, errorMessage(json, code, transport));
+                        } else {
+                            cb.onDone(true, null);
+                        }
+                    });
+        } catch (Exception e) {
+            cb.onDone(false, e.getMessage());
+        }
+    }
+
+    /** Website unlike: {@code DELETE song_likes?user_id=eq.U&song_id=eq.S}. */
+    public static void unlikeSong(String uid, String songId, String bearer,
+                                  final DoneCallback cb) {
+        Supabase.sendRaw("DELETE", SONG_LIKES + "?user_id=" + enc(uid)
+                + "&song_id=" + enc(songId), null, bearer,
+                (code, json, transport) -> {
+                    if (transport != null || code >= 400) {
+                        cb.onDone(false, errorMessage(json, code, transport));
+                    } else {
+                        cb.onDone(true, null);
+                    }
+                });
+    }
+
     // --- Account ------------------------------------------------------
 
     public static void fetchProfile(String uid, String bearer, final ObjectCallback cb) {
