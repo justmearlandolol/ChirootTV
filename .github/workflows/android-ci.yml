@@ -239,11 +239,11 @@ jobs:
           echo "::notice::APK terinstall"
           # Splash (session restore in progress)
           timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
-          # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh, bukan -t200)
-          # dengan batas wall-clock agar shot tetap sebelum route (min splash3.5s).
+          # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh) — splash
+          # hanya route setelah frame pertama + grace400ms, jadi aman sampai6s.
           shown=0
           start_ms=$(date +%s%3N)
-          while [ $(( $(date +%s%3N) - start_ms )) -lt 2400 ]; do
+          while [ $(( $(date +%s%3N) - start_ms )) -lt 6000 ]; do
             if timeout 5 "$ADB_BIN" logcat -d 2>/dev/null \
               | grep -m1 -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
               shown=1
@@ -252,7 +252,7 @@ jobs:
             sleep 0.2
           done
           echo "::notice::splash displayed=$shown"
-          sleep 0.2
+          sleep 0.15
           timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
             | while IFS= read -r l; do echo "::notice::focus@shot1: $l"; done
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
@@ -423,11 +423,37 @@ jobs:
             body['sha'] = os.environ['OLD_SHA']
           open('/tmp/body.json', 'w').write(json.dumps(body))
           "
-            PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
-              -H "Content-Type: application/json" \
-              "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
-              --data-binary @/tmp/body.json)
-            echo "::notice::publish: $f old=$GET/$OLD_SHA -> HTTP $PUT"
+            # Retry bila balapan dengan run lain (409/422): ambil sha segar.
+            PUT=000
+            for attempt in 1 2 3 4; do
+              PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
+                -H "Content-Type: application/json" \
+                "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
+                --data-binary @/tmp/body.json)
+              if [ "$PUT" = "200" ] || [ "$PUT" = "201" ]; then
+                break
+              fi
+              echo "::warning::publish $f HTTP $PUT (attempt $attempt) — refresh sha"
+              GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+                "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)
+              OLD_SHA=""
+              if [ "$GET" = "200" ]; then
+                OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
+              fi
+              python3 -c "
+          import json, os
+          body = {
+            'message': os.environ['MSG'],
+            'content': open(os.environ['CONTENT_FILE']).read().strip(),
+            'branch': 'ci-screenshots'
+          }
+          if os.environ.get('OLD_SHA'):
+            body['sha'] = os.environ['OLD_SHA']
+          open('/tmp/body.json', 'w').write(json.dumps(body))
+          "
+              sleep 2
+            done
+            echo "::notice::publish: $f -> HTTP $PUT"
             if [ "$PUT" != "200" ] && [ "$PUT" != "201" ]; then
               cat /tmp/put.json
               exit 1

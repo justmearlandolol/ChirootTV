@@ -64,6 +64,19 @@ public class SplashActivity extends AppCompatActivity {
             runRestore();
         });
 
+        getWindow().getDecorView().getViewTreeObserver().addOnPreDrawListener(
+                new android.view.ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        if (!frameReady) {
+                            frameReady = true;
+                            frameAtMs = android.os.SystemClock.uptimeMillis();
+                            tryFireRoute();
+                        }
+                        return true;
+                    }
+                });
+
         runRestore();
     }
 
@@ -89,24 +102,27 @@ public class SplashActivity extends AppCompatActivity {
                     // Respect the minimum splash display time before routing.
                     long elapsed = android.os.SystemClock.uptimeMillis() - startedAtMs;
                     long wait = Math.max(0L, MIN_SPLASH_MS - elapsed);
-                    handler.postDelayed(() -> {
+                    if (result == AuthManager.RestoreResult.NETWORK_ERROR) {
+                        handler.postDelayed(() -> {
+                            if (isFinishing()) {
+                                return;
+                            }
+                            showError(message == null
+                                    ? getString(R.string.splash_error_network)
+                                    : message);
+                        }, wait);
+                        return;
+                    }
+                    scheduleRoute(wait, () -> {
                         if (isFinishing()) {
                             return;
                         }
-                        switch (result) {
-                            case OK:
-                                openMain();
-                                break;
-                            case NO_SESSION:
-                                openLogin(null);
-                                break;
-                            case NETWORK_ERROR:
-                                showError(message == null
-                                        ? getString(R.string.splash_error_network)
-                                        : message);
-                                break;
+                        if (result == AuthManager.RestoreResult.OK) {
+                            openMain();
+                        } else {
+                            openLogin(null);
                         }
-                    }, wait);
+                    });
                 })));
     }
 
@@ -132,6 +148,38 @@ public class SplashActivity extends AppCompatActivity {
         }
         startActivity(intent);
         finish();
+    }
+
+    // --- First-frame gate -------------------------------------------------
+    // On slow boots the first frame can arrive AFTER the minimum splash
+    // time. Routing before the frame exists = black flash, and screenshots
+    // catch nothing. Route only once BOTH hold: first frame drawn (plus a
+    // short grace so the shot window exists) and min splash time passed.
+
+    private static final long POST_FRAME_MS = 400L;
+
+    private boolean frameReady;
+    private long frameAtMs;
+    private long routeAtMs;
+    private Runnable pendingRoute;
+    private boolean routeScheduled;
+
+    private void scheduleRoute(long wait, Runnable route) {
+        routeAtMs = android.os.SystemClock.uptimeMillis() + wait;
+        pendingRoute = route;
+        tryFireRoute();
+    }
+
+    private void tryFireRoute() {
+        if (pendingRoute == null || !frameReady || routeScheduled) {
+            return;
+        }
+        routeScheduled = true;
+        long target = Math.max(routeAtMs, frameAtMs + POST_FRAME_MS);
+        long delay = Math.max(0L, target - android.os.SystemClock.uptimeMillis());
+        Runnable r = pendingRoute;
+        pendingRoute = null;
+        handler.postDelayed(r, delay);
     }
 
     @Override
