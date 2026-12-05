@@ -1,0 +1,209 @@
+package id.my.chiroot.tv.ui;
+
+import android.app.AlertDialog;
+import android.widget.Toast;
+
+import androidx.fragment.app.Fragment;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import id.my.chiroot.tv.R;
+import id.my.chiroot.tv.auth.AuthManager;
+import id.my.chiroot.tv.auth.Session;
+import id.my.chiroot.tv.data.ChirootApi;
+import id.my.chiroot.tv.data.Playlist;
+import id.my.chiroot.tv.data.Song;
+
+/**
+ * Song action sheet (website parity, D-pad friendly):
+ * like / unlike (song_likes), add to playlist (RPC playlist_add_song),
+ * and — when opened from a playlist the user owns — remove from playlist
+ * (DELETE playlist_items?id=…&playlist_id=…). Guests get a sign-in prompt.
+ */
+final class SongActions {
+
+    private SongActions() {
+    }
+
+    /**
+     * @param song       target song
+     * @param item       playlist item when opened from a playlist detail, else null
+     * @param playlist   playlist context when opened from a playlist detail, else null
+     * @param onChanged  refresh hook after a mutation (may be null)
+     */
+    static void show(Fragment fragment, Song song,
+                     final Playlist.Item item, final Playlist playlist,
+                     final Runnable onChanged) {
+        if (song == null) {
+            return;
+        }
+        Session session = AuthManager.get(fragment.requireContext()).current();
+        if (session == null) {
+            new AlertDialog.Builder(fragment.requireContext())
+                    .setTitle(song.title)
+                    .setItems(new String[]{
+                            fragment.getString(R.string.action_sign_in),
+                            fragment.getString(R.string.action_cancel),
+                    }, (d, which) -> {
+                        if (which == 0) {
+                            MainActivity host = host(fragment);
+                            if (host != null) {
+                                host.goLogin();
+                            }
+                        }
+                    })
+                    .show();
+            return;
+        }
+        // Resolve like state first so the toggle label is correct.
+        ChirootApi.fetchLikedIds(session.userId, session.accessToken,
+                (ids, error) -> {
+                    if (!fragment.isAdded()) {
+                        return;
+                    }
+                    build(fragment, song, item, playlist, onChanged,
+                            session, ids != null && ids.contains(song.id));
+                });
+    }
+
+    private static void build(final Fragment fragment, final Song song,
+                              final Playlist.Item item, final Playlist playlist,
+                              final Runnable onChanged,
+                              final Session session, final boolean liked) {
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+
+        labels.add(liked
+                ? fragment.getString(R.string.action_like_remove)
+                : fragment.getString(R.string.action_like_add));
+        actions.add(() -> {
+            ChirootApi.DoneCallback done = (ok, message) -> fragment
+                    .requireActivity().runOnUiThread(() -> {
+                        if (!fragment.isAdded()) {
+                            return;
+                        }
+                        if (ok) {
+                            toast(fragment, liked
+                                    ? R.string.toast_liked_removed
+                                    : R.string.toast_liked_added);
+                        } else {
+                            toastStr(fragment, fail(fragment, message));
+                        }
+                        if (ok && onChanged != null) {
+                            onChanged.run();
+                        }
+                    });
+            if (liked) {
+                ChirootApi.unlikeSong(session.userId, song.id,
+                        session.accessToken, done);
+            } else {
+                ChirootApi.likeSong(session.userId, song.id,
+                        session.accessToken, done);
+            }
+        });
+
+        labels.add(fragment.getString(R.string.action_add_playlist));
+        actions.add(() -> pickPlaylist(fragment, song, session, onChanged));
+
+        if (item != null && playlist != null
+                && session.userId.equals(playlist.ownerId)) {
+            labels.add(fragment.getString(R.string.action_remove_playlist));
+            actions.add(() -> ChirootApi.removePlaylistItem(
+                    item.id, playlist.id, session.accessToken,
+                    (ok, message) -> fragment.requireActivity()
+                            .runOnUiThread(() -> {
+                                if (!fragment.isAdded()) {
+                                    return;
+                                }
+                                if (ok) {
+                                    toast(fragment, R.string.toast_removed_playlist);
+                                } else {
+                                    toastStr(fragment, fail(fragment, message));
+                                }
+                                if (ok && onChanged != null) {
+                                    onChanged.run();
+                                }
+                            })));
+        }
+
+        labels.add(fragment.getString(R.string.action_cancel));
+        actions.add(() -> { });
+
+        new AlertDialog.Builder(fragment.requireContext())
+                .setTitle(song.title)
+                .setItems(labels.toArray(new String[0]),
+                        (d, which) -> actions.get(which).run())
+                .show();
+    }
+
+    private static void pickPlaylist(final Fragment fragment, final Song song,
+                                     final Session session,
+                                     final Runnable onChanged) {
+        ChirootApi.fetchMyPlaylists(session.userId, session.accessToken,
+                (rows, message) -> fragment.requireActivity().runOnUiThread(() -> {
+                    if (!fragment.isAdded()) {
+                        return;
+                    }
+                    if (rows == null) {
+                        toastStr(fragment, fail(fragment, message));
+                        return;
+                    }
+                    final List<Playlist> playlists = new ArrayList<>();
+                    final String[] names = new String[rows.size()];
+                    for (int i = 0; i < rows.size(); i++) {
+                        Playlist p = Playlist.fromJson(rows.get(i));
+                        if (p == null) {
+                            continue;
+                        }
+                        playlists.add(p);
+                        names[i] = p.name;
+                    }
+                    if (playlists.isEmpty()) {
+                        toast(fragment, R.string.action_no_playlists);
+                        return;
+                    }
+                    new AlertDialog.Builder(fragment.requireContext())
+                            .setTitle(R.string.action_pick_playlist)
+                            .setItems(names, (d, which) -> {
+                                Playlist target = playlists.get(which);
+                                ChirootApi.addSongToPlaylist(
+                                        target.id, song.id, session.accessToken,
+                                        (ok, err) -> fragment.requireActivity()
+                                                .runOnUiThread(() -> {
+                                                    if (!fragment.isAdded()) {
+                                                        return;
+                                                    }
+                                                    if (ok) {
+                                                        toast(fragment, R.string.toast_added_playlist);
+                                                    } else {
+                                                        toastStr(fragment, fail(fragment, err));
+                                                    }
+                                                    if (ok && onChanged != null) {
+                                                        onChanged.run();
+                                                    }
+                                                }));
+                            })
+                            .show();
+                }));
+    }
+
+    private static MainActivity host(Fragment fragment) {
+        return fragment.getActivity() instanceof MainActivity
+                ? (MainActivity) fragment.getActivity() : null;
+    }
+
+    private static void toast(Fragment fragment, int res) {
+        Toast.makeText(fragment.requireContext(), res, Toast.LENGTH_SHORT).show();
+    }
+
+    private static void toastStr(Fragment fragment, String message) {
+        Toast.makeText(fragment.requireContext(), message, Toast.LENGTH_SHORT).show();
+    }
+
+    private static String fail(Fragment fragment, String message) {
+        return fragment.getString(R.string.action_failed)
+                + (message == null || message.isEmpty() ? "" : ": " + message);
+    }
+}

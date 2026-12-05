@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chiroot</string>
+    <string name="tagline">Your music, everywhere.</string>
+
+    <!-- Splash -->
+    <string name="splash_restoring">Memulihkan sesi…</string>
+    <string name="splash_error_title">Tidak bisa memulai Chiroot</string>
+    <string name="splash_error_network">Periksa koneksi internet TV kamu, lalu coba lagi.</string>
+    <string name="action_retry">Coba Lagi</string>
+
+    <!-- Login -->
+    <string name="login_title">Scan QR Code untuk Masuk</string>
+    <string name="login_subtitle">Pindai dari HP yang sudah login Chiroot untuk masuk otomatis.</string>
+    <string name="login_pair_code_label">Kode keamanan</string>
+    <string name="login_timer_label">Berlaku</string>
+    <string name="login_help">Buka Chiroot di HP → Settings → \"Buka Kamera untuk Scan\", lalu arahkan ke QR ini.</string>
+    <string name="login_qr_creating">Menyiapkan QR Code aman…</string>
+    <string name="login_qr_scanned">QR terpindai! Cocokkan kode keamanan &amp; ketuk Setujui di HP…</string>
+    <string name="login_qr_expired">QR Code kedaluwarsa demi keamanan.</string>
+    <string name="login_qr_cancelled">Permintaan login ditolak atau dibatalkan di HP.</string>
+    <string name="login_qr_error">Gagal membuat QR Code. Cek koneksi internet TV.</string>
+    <string name="login_success">Berhasil masuk! Membuka Chiroot…</string>
+    <string name="action_reload_qr">Muat Ulang QR</string>
+    <string name="action_google_login">Masuk dengan Google</string>
+    <string name="login_google_preparing">Menyiapkan login Google…</string>
+    <string name="login_google_no_browser">Tidak ada browser di TV untuk melanjutkan login Google.</string>
+    <string name="login_google_failed">Login Google gagal. Coba lagi atau pakai QR Code.</string>
+    <string name="login_qr_pending_status">Menunggu dipindai dari HP…</string>
+    <string name="login_guest">Jelajahi sebagai tamu</string>
+
+    <!-- Main shell / navigation -->
+    <string name="nav_songs">Songs</string>
+    <string name="nav_my_songs">My Songs</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_playlists">Playlist</string>
+    <string name="nav_settings">Settings</string>
+    <string name="action_logout">Keluar</string>
+    <string name="action_sign_in">Masuk</string>
+    <string name="guest_label">Tamu — jelajahi tanpa akun</string>
+    <string name="action_back">Kembali</string>
+
+    <!-- Songs (public catalog) -->
+    <string name="songs_title">Songs</string>
+    <string name="songs_subtitle">Semua lagu di Chiroot</string>
+    <string name="action_search">Cari</string>
+    <string name="action_sort">Urutkan</string>
+    <string name="search_hint">Cari judul atau artis…</string>
+    <string name="songs_loading">Memuat katalog lagu…</string>
+    <string name="songs_error">Gagal memuat katalog</string>
+    <string name="songs_empty">Tidak ada lagu yang cocok.</string>
+    <string name="action_load_more">Muat lebih banyak</string>
+    <string name="sort_newest">Terbaru</string>
+    <string name="sort_oldest">Terlama</string>
+    <string name="sort_title">Judul A–Z</string>
+    <string name="playback_coming_soon">Pemutaran native (Media3) hadir di milestone berikutnya.</string>
+
+    <!-- My Songs -->
+    <string name="mysongs_title">My Songs</string>
+    <string name="mysongs_subtitle">Koleksi lagu kamu</string>
+    <string name="mysongs_liked">Liked Songs</string>
+    <string name="mysongs_uploads">Uploads</string>
+    <string name="mysongs_uploads_sub">Lagu yang kamu tambah</string>
+    <string name="mysongs_playlist_row">Playlist Kamu</string>
+    <string name="mysongs_see_all">Lihat Semua ›</string>
+    <string name="mysongs_need_account">My Songs butuh akun</string>
+    <string name="mysongs_need_account_sub">Masuk dengan QR Code atau Google untuk melihat koleksi lagu kamu.</string>
+    <string name="mysongs_loading">Memuat koleksi kamu…</string>
+    <string name="mysongs_error">Gagal memuat koleksi</string>
+    <string name="mysongs_no_playlists">Belum ada playlist buatanmu.</string>
+    <string name="count_songs">%1$d lagu</string>
+
+    <!-- Discover -->
+    <string name="discover_title">Discover</string>
+    <string name="discover_subtitle">Temukan musik baru untuk kamu</string>
+    <string name="discover_hero_title">Katalog Terbaru</string>
+    <string name="discover_hero_sub">Lagu publik terbaru dari kreator Chiroot</string>
+    <string name="discover_row_title">Rekomendasi Untuk Kamu</string>
+    <string name="discover_loading">Memuat rekomendasi…</string>
+    <string name="discover_error">Gagal memuat rekomendasi</string>
+    <string name="discover_empty">Belum ada lagu publik.</string>
+
+    <!-- Playlists -->
+    <string name="playlists_title">Playlist</string>
+    <string name="playlists_subtitle">Playlist publik dan playlist kamu</string>
+    <string name="playlists_tab_public">Publik</string>
+    <string name="playlists_tab_mine">Saya</string>
+    <string name="playlists_loading">Memuat playlist…</string>
+    <string name="playlists_error">Gagal memuat playlist</string>
+    <string name="playlists_empty_public">Belum ada playlist publik.</string>
+    <string name="playlists_empty_mine">Belum ada playlist buatanmu.</string>
+    <string name="playlists_need_account">Masuk untuk melihat playlist kamu.</string>
+    <string name="action_create_playlist">+ Buat playlist</string>
+    <string name="playlist_created">Playlist dibuat ✓</string>
+    <string name="playlist_create_failed">Gagal membuat playlist</string>
+    <string name="playlist_name_hint">Nama playlist</string>
+    <string name="playlist_visibility_private">Privat</string>
+    <string name="playlist_visibility_public">Publik</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_save">Simpan</string>
+    <string name="playlist_detail_tracks">Lagu dalam playlist</string>
+    <string name="playlist_detail_empty">Playlist ini masih kosong.</string>
+    <string name="playlist_detail_loading">Memuat playlist…</string>
+    <string name="playlist_not_found">Playlist tidak ditemukan atau bersifat privat.</string>
+    <string name="playlist_tracks_count">%1$d lagu</string>
+    <string name="playlist_by">oleh %1$s</string>
+    <string name="playlist_delete">Hapus playlist</string>
+    <string name="playlist_deleted">Playlist dihapus ✓</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Atur Chiroot di TV kamu</string>
+    <string name="settings_account">Akun</string>
+    <string name="settings_account_sub">Kelola akun, ganti akun, atau keluar</string>
+    <string name="settings_devices">Perangkat &amp; Sinkronisasi</string>
+    <string name="settings_devices_sub">Koneksi &amp; kontrol antar perangkat (Real-time Sync)</string>
+    <string name="settings_appearance">Tampilan</string>
+    <string name="settings_appearance_sub">Atur tema dan tampilan</string>
+    <string name="settings_playback">Pemutaran</string>
+    <string name="settings_playback_sub">Kualitas, antrean, dan perilaku pemutaran</string>
+    <string name="settings_about">Tentang Chiroot</string>
+    <string name="settings_about_sub">Versi aplikasi, lisensi, dan lainnya</string>
+    <string name="settings_account_guest">Belum masuk</string>
+    <string name="settings_account_guest_sub">Masuk untuk sinkron dengan akun Chiroot kamu</string>
+    <string name="settings_switch_account">Ganti Akun</string>
+    <string name="settings_sync_pending">Remote-sync aktif di milestone berikutnya — website &amp; HP tetap terhubung seperti biasa.</string>
+    <string name="settings_appearance_value">Tema gelap Chiroot (default TV)</string>
+    <string name="settings_playback_pending">Pemutaran native (Media3) hadir di milestone berikutnya.</string>
+    <string name="settings_version">Versi %1$s (build %2$d)</string>
+    <string name="settings_about_body">Chiroot TV — musik kamu di layar besar. Website &amp; aplikasi HP tetap kompatibel.</string>
+    <string name="settings_loading">Memuat akun…</string>
+
+    <!-- Auth callback -->
+    <string name="auth_callback_exchange">Memverifikasi sesi aman…</string>
+    <string name="auth_callback_failed">Login gagal. Silakan coba lagi.</string>
+
+    <!-- Song action sheet (like / playlist, website parity) -->
+    <string name="action_like_add">♡ Tambah ke Liked Songs</string>
+    <string name="action_like_remove">♥ Hapus dari Liked Songs</string>
+    <string name="action_add_playlist">Tambah ke playlist…</string>
+    <string name="action_remove_playlist">Hapus dari playlist</string>
+    <string name="action_pick_playlist">Pilih playlist</string>
+    <string name="action_no_playlists">Belum ada playlist — buat dulu di tab Playlist.</string>
+    <string name="action_failed">Gagal</string>
+    <string name="toast_liked_added">Ditambahkan ke Liked Songs</string>
+    <string name="toast_liked_removed">Dihapus dari Liked Songs</string>
+    <string name="toast_added_playlist">Ditambahkan ke playlist</string>
+    <string name="toast_removed_playlist">Dihapus dari playlist</string>
+
+    <!-- Liked / Uploads views (opened from My Songs) -->
+    <string name="liked_title">Liked Songs</string>
+    <string name="liked_sub">Lagu yang kamu sukai</string>
+    <string name="uploads_title">Uploads</string>
+    <string name="uploads_sub">Lagu yang kamu unggah</string>
+    <string name="liked_empty">Belum ada lagu yang disukai.</string>
+    <string name="uploads_empty">Belum ada lagu yang diunggah.</string>
+</resources>

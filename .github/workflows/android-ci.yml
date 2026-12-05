@@ -1,0 +1,530 @@
+# Chiroot TV — Gradle build + unit tests + emulator screenshots.
+# No signing secrets in the repository (debug APK only).
+name: Android CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & unit test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build debug APK + run unit tests
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon assembleDebug testDebugUnitTest 2>&1 | tee gradle-output.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            echo "::error::Gradle build failed (exit $code) — snippet:"
+            grep -nE "error:|FAILURE:|What went wrong|Execution failed|> Task .* FAILED|Caused by:" gradle-output.log \
+              | head -60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -n -A6 "What went wrong" gradle-output.log | head -40 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$code"
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: chiroot-tv-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+      # Manual owner-flow testing: ship the debug APK as an artifact AND on
+      # the ci-artifacts branch (direct raw download link, production backend
+      # baked into BuildConfig — no schema changes).
+      - name: Upload debug APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChirootTV-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish APK to ci-artifacts branch
+        if: success()
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::APK publish failed: ${BASH_COMMAND} (exit $?)"' ERR
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK_SRC"
+          ls -la "$APK_SRC"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Local branch: existing remote branch wins, else start from this build.
+          rm -f ChirootTV-debug.apk
+          if git fetch origin +ci-artifacts:ci-artifacts 2>/dev/null; then
+            echo "ci-artifacts branch fetched"
+          else
+            git branch ci-artifacts HEAD
+            echo "ci-artifacts branch created from HEAD"
+          fi
+          git checkout ci-artifacts
+          cp "$APK_SRC" ChirootTV-debug.apk
+          git add -f ChirootTV-debug.apk   # *.apk is gitignored — force-add artifact
+          if git diff --cached --quiet; then
+            echo "APK unchanged — nothing to publish"
+          else
+            git commit -m "APK: debug build ${GITHUB_SHA} (Milestone C owner testing)"
+            git push origin ci-artifacts
+            echo "APK published → branch ci-artifacts"
+          fi
+
+  screenshots:
+    name: Emulator screenshots (splash + login)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: chiroot-tv-debug-apk
+          path: apk
+
+      - name: Cache emulator system image
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/system-images
+          key: emulator-api29-google-apis-x86_64-v1
+
+      - name: Prepare Android SDK tools + system image
+        shell: bash
+        run: |
+          set -e
+          echo "::notice::ANDROID_HOME=$ANDROID_HOME"
+          if [ -e /dev/kvm ]; then echo "::notice::KVM OK: $(ls -l /dev/kvm)"; else echo "::error::/dev/kvm TIDAK ADA"; fi
+
+          # Locate sdkmanager (runner layouts differ); install cmdline-tools if missing.
+          SDKMANAGER=$(find "$ANDROID_HOME" -maxdepth 5 -name sdkmanager -type f 2>/dev/null | head -1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::notice::sdkmanager tidak ada — mengunduh cmdline-tools"
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q -o /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "::notice::SDKMANAGER=$SDKMANAGER"
+          # Pastikan user runner bisa membuka /dev/kvm (grup kvm kadang tidak
+          # mencakup user di image runner terbaru) — chmod langsung berlaku.
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm || true
+            echo "::notice::kvm access: $(ls -l /dev/kvm)"
+          fi
+          timeout 120 sh -c "yes | '$SDKMANAGER' --licenses" >/dev/null 2>&1 || true
+          timeout 600 "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" \
+            > sdk-install.log 2>&1 || true
+          tail -15 sdk-install.log | while IFS= read -r l; do echo "::notice::sdk: $l"; done
+          echo "::notice::prepare: SDK selesai"
+
+          # Verifikasi paket benar-benar terpasang (avdmanager sering exit 0
+          # meski gagal — jangan percaya buta).
+          "$SDKMANAGER" --list_installed 2>/dev/null | grep -E "platform-tools|emulator|system-images" \
+            | while IFS= read -r l; do echo "::notice::installed: $l"; done
+          if ! "$SDKMANAGER" --list_installed 2>/dev/null | grep -q "system-images;android-29"; then
+            echo "::error::system-images;android-29 tidak terpasang — install ulang"
+            "$SDKMANAGER" --install "system-images;android-29;google_apis;x86_64" \
+              > sdk-reinstall.log 2>&1 || true
+            tail -20 sdk-reinstall.log | while IFS= read -r l; do echo "::error::reinstall: $l"; done
+            "$SDKMANAGER" --list_installed 2>/dev/null | grep "system-images" \
+              | while IFS= read -r l; do echo "::notice::after: $l"; done
+          fi
+
+          ADB=$(find "$ANDROID_HOME" -maxdepth 5 -name adb -type f 2>/dev/null | head -1)
+          EMULATOR_BIN=$(find "$ANDROID_HOME" -maxdepth 5 -path "*/emulator/emulator" -type f 2>/dev/null | head -1)
+          AVDMANAGER=$(find "$ANDROID_HOME" -maxdepth 5 -name avdmanager -type f 2>/dev/null | head -1)
+          echo "::notice::ADB=$ADB EMULATOR=$EMULATOR_BIN AVDMANAGER=$AVDMANAGER"
+          {
+            echo "ADB_BIN=$ADB"
+            echo "EMULATOR_BIN=$EMULATOR_BIN"
+            echo "AVDMANAGER_BIN=$AVDMANAGER"
+          } >> "$GITHUB_ENV"
+
+      - name: Create AVD & boot emulator
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/.android/avd"
+          set +e
+          set +e
+          timeout 120 sh -c "echo no | '$AVDMANAGER_BIN' -v create avd -n chiroot \
+            -k 'system-images;android-29;google_apis;x86_64' --force" > avd-create.log 2>&1
+          rc=$?
+          set -e
+          set -e
+          echo "::notice::avdmanager exit=$rc"
+          while IFS= read -r l; do echo "::notice::avd: $l"; done < avd-create.log
+
+          if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
+            echo "::warning::avdmanager gagal — membuat AVD manual (AVD = file .ini)"
+            AVD_DIR="$HOME/.android/avd"
+            mkdir -p "$AVD_DIR/chiroot.avd"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/chiroot.avd\ntarget=android-29\n' \
+              "$AVD_DIR" > "$AVD_DIR/chiroot.ini"
+            printf '%s\n' \
+              'AvdId=chiroot' \
+              'avd.ini.displayname=chiroot' \
+              'avd.ini.encoding=UTF-8' \
+              'image.sysdir.1=system-images/android-29/google_apis/x86_64/' \
+              'tag.id=google_apis' \
+              'tag.display=Google APIs' \
+              'abi.type=x86_64' \
+              'hw.cpu.arch=x86_64' \
+              'hw.cpu.nproc=4' \
+              'hw.ramSize=3072' \
+              'disk.dataPartition.size=6G' \
+              'hw.lcd.width=1080' \
+              'hw.lcd.height=1920' \
+              'hw.lcd.density=320' \
+              'hw.keyboard=yes' \
+              'hw.gpu.enabled=yes' \
+              'hw.gpu.mode=swiftshader_indirect' \
+              > "$AVD_DIR/chiroot.avd/config.ini"
+          fi
+          if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
+            echo "::error::AVD tetap tidak ada"
+            ls -la "$HOME/.android/avd" | while IFS= read -r l; do echo "::error::dir: $l"; done
+            exit 1
+          fi
+          echo "::notice::AVD siap: $(cat "$HOME/.android/avd/chiroot.ini" | tr '\n' ' ')"
+          "$EMULATOR_BIN" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
+            -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
+            > emulator.log 2>&1 &
+          echo $! > emulator.pid
+          # Bounded wait: fail fast with diagnostics instead of hanging forever.
+          ok=0
+          boot=""
+          for i in $(seq 1 84); do
+            if ! kill -0 "$(cat emulator.pid)" 2>/dev/null; then
+              echo "::error::Proses emulator mati lebih awal"
+              break
+            fi
+            boot=$("$ADB_BIN" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$boot" = "1" ]; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Emulator gagal boot (boot_completed='$boot')"
+            tail -50 emulator.log | while IFS= read -r l; do echo "::error::emu: $l"; done
+            "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            exit 1
+          fi
+          echo "::notice::Emulator boot OK"
+
+      - name: Capture screens
+        shell: bash
+        run: |
+          set -e
+          echo "::notice::devices: $($ADB_BIN devices | tr '\n' '|')"
+          timeout 15 "$ADB_BIN" kill-server || true
+          timeout 15 "$ADB_BIN" start-server || true
+          timeout 30 "$ADB_BIN" wait-for-device
+          # adb install kadang menggantung (server mismatch) — coba max2x.
+          installed=0
+          for attempt in 1 2; do
+            if timeout 120 "$ADB_BIN" install -r apk/app-debug.apk; then
+              installed=1
+              break
+            fi
+            echo "::warning::install attempt $attempt gagal — retry"
+            timeout 15 "$ADB_BIN" kill-server || true
+            timeout 15 "$ADB_BIN" start-server || true
+            sleep 5
+          done
+          if [ "$installed" != "1" ]; then
+            echo "::error::adb install gagal 2x"
+            timeout 20 "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            exit 1
+          fi
+          echo "::notice::APK terinstall"
+          # Splash (session restore in progress)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+          # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh) — splash
+          # hanya route setelah frame pertama + grace400ms, jadi aman sampai6s.
+          shown=0
+          start_ms=$(date +%s%3N)
+          while [ $(( $(date +%s%3N) - start_ms )) -lt 6000 ]; do
+            if timeout 5 "$ADB_BIN" logcat -d 2>/dev/null \
+              | grep -m1 -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
+              shown=1
+              break
+            fi
+            sleep 0.2
+          done
+          echo "::notice::splash displayed=$shown"
+          sleep 0.15
+          timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
+            | while IFS= read -r l; do echo "::notice::focus@shot1: $l"; done
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
+          echo "::notice::shot-1 ok ($(stat -c%s shot-1-splash.png) bytes)"
+          # Login screen — QR session created against real Supabase
+          sleep 9
+          timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
+            | while IFS= read -r l; do echo "::notice::focus@shot2: $l"; done
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-2-login-qr.png
+          echo "::notice::shot-2 ok ($(stat -c%s shot-2-login-qr.png) bytes)"
+          # Move focus to the secondary button to prove D-pad focus states
+          timeout 30 "$ADB_BIN" shell input keyevent 22
+          sleep 1
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
+          echo "::notice::shot-3 ok ($(stat -c%s shot-3-login-focus.png) bytes)"
+
+          # ===== Milestone C: shell + every screen (guest mode, real data) =====
+          # Songs (public catalog, loaded from Supabase)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4-songs.png
+          echo "::notice::shot-4 ok ($(stat -c%s shot-4-songs.png) bytes)"
+          # Prove grid focus: RIGHT → search, DOWN → kartu lagu (lime ring)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4b-focus-grid.png
+          echo "::notice::shot-4b ok ($(stat -c%s shot-4b-focus-grid.png) bytes)"
+          # Reset shell (fresh instance → nav focus default Songs)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 2.5
+          # D-pad DOWN + ENTER → My Songs (honest guest state)
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-5-mysongs.png
+          echo "::notice::shot-5 ok ($(stat -c%s shot-5-mysongs.png) bytes)"
+          # DOWN + ENTER → Discover
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-6-discover.png
+          echo "::notice::shot-6 ok ($(stat -c%s shot-6-discover.png) bytes)"
+          # DOWN + ENTER → Playlists (public list)
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-7-playlists.png
+          echo "::notice::shot-7 ok ($(stat -c%s shot-7-playlists.png) bytes)"
+          # DOWN + ENTER → Settings
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-8-settings.png
+          echo "::notice::shot-8 ok ($(stat -c%s shot-8-settings.png) bytes)"
+          # Back to Songs (UP×4 + ENTER), RIGHT to search, type a real title
+          for i in 1 2 3 4; do timeout 10 "$ADB_BIN" shell input keyevent 19; sleep 0.3; done
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          timeout 15 "$ADB_BIN" shell input text Snowman
+          sleep 2
+          # Tutup keyboard agar hasil query yang terlihat (bukan IME)
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.6
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-9-search.png
+          echo "::notice::shot-9 ok ($(stat -c%s shot-9-search.png) bytes)"
+          # Playlist detail via deep link (real public playlist id)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity \
+            --es open_playlist 4d10063f-a43d-44d2-9620-20ef4625f6eb
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-10-playlist-detail.png
+          echo "::notice::shot-10 ok ($(stat -c%s shot-10-playlist-detail.png) bytes)"
+
+          # --- shot-11: Google OAuth launch (real authorize URL) ---
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.LoginActivity
+          sleep 2
+          timeout 15 "$ADB_BIN" shell input keyevent 23   # focus defaults to Google
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
+          echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" \
+            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done
+          timeout 15 "$ADB_BIN" shell input keyevent 4    # back from browser
+          sleep 1
+
+          # --- shot-12: deep-link callback (invalid code → PKCE exchange → error state) ---
+          timeout 30 "$ADB_BIN" shell am start -a android.intent.action.VIEW \
+            -d "chiroottv://auth-callback?code=invalid_ci_probe"
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-12-callback.png
+          echo "::notice::shot-12 ok ($(stat -c%s shot-12-callback.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | grep -E "ChirootAuthCallback|PKCE|token|invalid" \
+            | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done
+          ls -la shot-*.png
+
+      - name: Collect crash diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          timeout 30 "$ADB_BIN" logcat -d -v time > full-logcat.txt 2>/dev/null
+          echo "::notice::logcat: $(wc -l < full-logcat.txt) baris"
+          # Activity lifecycle (app start/display/finish)
+          grep -E "START u0.*id\.my|Displayed id\.my|Process: id\.my|ActivityTaskManager.*id\.my" full-logcat.txt \
+            | tail -25 | while IFS= read -r l; do echo "::error::life: $l"; done
+          # Full crash stack (FATAL EXCEPTION + next 50 lines)
+          awk '/FATAL EXCEPTION/{p=1} p{print; n++} n>50{exit}' full-logcat.txt \
+            | while IFS= read -r l; do echo "::error::crash: $l"; done
+
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcat
+          path: full-logcat.txt
+          if-no-files-found: ignore
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: shot-*.png
+          if-no-files-found: ignore
+
+      # Publish shots to a dedicated branch (REST via curl+python3 — no gh/git
+      # dependency) so they are viewable on github.com from any environment.
+      - name: Publish screenshots to ci-screenshots branch
+        if: success()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          API="https://api.github.com"
+          AUTH="Authorization: Bearer $GITHUB_TOKEN"
+          ACCT="Accept: application/vnd.github+json"
+          echo "::notice::publish: siapkan branch ci-screenshots"
+          CODE=$(curl -sS -o /tmp/ref.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+            "$API/repos/${GITHUB_REPOSITORY}/git/ref/heads/ci-screenshots" || true)
+          if [ -z "$CODE" ]; then CODE=000; fi
+          echo "::notice::GET ref -> HTTP $CODE"
+          if [ "$CODE" != "200" ]; then
+            SHA=$(curl -sS -H "$AUTH" -H "$ACCT" \
+              "$API/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['sha'])")
+            CREATE=$(curl -sS -o /tmp/create.json -w "%{http_code}" -X POST -H "$AUTH" -H "$ACCT" \
+              -H "Content-Type: application/json" \
+              "$API/repos/${GITHUB_REPOSITORY}/git/refs" \
+              -d "{\"ref\":\"refs/heads/ci-screenshots\",\"sha\":\"$SHA\"}")
+            echo "::notice::create ref HTTP $CREATE"
+            if [ "$CREATE" != "201" ] && [ "$CREATE" != "422" ]; then
+              cat /tmp/create.json
+              exit 1
+            fi
+          fi
+          for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png \
+                   shot-4-songs.png shot-4b-focus-grid.png shot-5-mysongs.png \
+                   shot-6-discover.png shot-7-playlists.png shot-8-settings.png \
+                   shot-9-search.png shot-10-playlist-detail.png \
+                   shot-11-google-oauth.png shot-12-callback.png; do
+            # Contents API butuh 'sha' blob lama saat file sudah ada.
+            GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+              "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)
+            OLD_SHA=""
+            if [ "$GET" = "200" ]; then
+              OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
+            fi
+            base64 -w0 "$f" > /tmp/content.b64
+            MSG="UI ${f} — run ${GITHUB_RUN_ID}"
+            CONTENT_FILE=/tmp/content.b64
+            export MSG CONTENT_FILE
+            OLD_SHA="$OLD_SHA" \
+            python3 -c "
+          import json, os
+          body = {
+            'message': os.environ['MSG'],
+            'content': open(os.environ['CONTENT_FILE']).read().strip(),
+            'branch': 'ci-screenshots'
+          }
+          if os.environ.get('OLD_SHA'):
+            body['sha'] = os.environ['OLD_SHA']
+          open('/tmp/body.json', 'w').write(json.dumps(body))
+          "
+            # Retry bila balapan dengan run lain (409/422): ambil sha segar.
+            PUT=000
+            for attempt in 1 2 3 4; do
+              PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
+                -H "Content-Type: application/json" \
+                "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
+                --data-binary @/tmp/body.json)
+              if [ "$PUT" = "200" ] || [ "$PUT" = "201" ]; then
+                break
+              fi
+              echo "::warning::publish $f HTTP $PUT (attempt $attempt) — refresh sha"
+              GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+                "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)
+              OLD_SHA=""
+              if [ "$GET" = "200" ]; then
+                OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
+              fi
+              OLD_SHA="$OLD_SHA" python3 -c "
+          import json, os
+          body = {
+            'message': os.environ['MSG'],
+            'content': open(os.environ['CONTENT_FILE']).read().strip(),
+            'branch': 'ci-screenshots'
+          }
+          if os.environ.get('OLD_SHA'):
+            body['sha'] = os.environ['OLD_SHA']
+          open('/tmp/body.json', 'w').write(json.dumps(body))
+          "
+              sleep 2
+            done
+            echo "::notice::publish: $f -> HTTP $PUT"
+            if [ "$PUT" != "200" ] && [ "$PUT" != "201" ]; then
+              cat /tmp/put.json
+              exit 1
+            fi
+          done
+          echo "::notice::Screenshots published → branch ci-screenshots"

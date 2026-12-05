@@ -1,0 +1,76 @@
+// Chiroot TV — app module (pure Java, native Android Views, no WebView).
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'id.my.chiroot.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "id.my.chiroot.tv"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0-mvp1"
+
+        // Public/publishable Supabase config — extracted from the live Chiroot
+        // website source (js/welcome.js, Main.html). This is the CLIENT-SIDE
+        // publishable key, NOT a service-role key. A public key never replaces
+        // Row Level Security; all access still goes through RLS.
+        buildConfigField "String", "SUPABASE_URL",
+                '"https://astuagdezahmuuwjoghf.supabase.co"'
+        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY",
+                '"sb_publishable_NXhR-MquEMwYDrCBPAOgAQ_MZ4BXQlT"'
+        // Canonical Chiroot web origin — used to build the QR login payload
+        // exactly like ChirootQR.buildQrUrl() on the website.
+        buildConfigField "String", "WEB_BASE_URL", '"https://chiroot.my.id"'
+        // Native OAuth callback (must be registered in Supabase Auth →
+        // Redirect URLs by the project owner — see README "Configuration").
+        buildConfigField "String", "AUTH_CALLBACK_URI", '"chiroottv://auth-callback"'
+        // Human label the phone sees when scanning this TV's QR code.
+        buildConfigField "String", "DEVICE_LABEL", '"Chiroot TV"'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        // java.util.Base64 / java.time used by the auth+QR flow must work on
+        // minSdk 24 — core library desugaring backports them.
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.fragment:fragment:1.8.2'
+    // Secure storage for session tokens (EncryptedSharedPreferences).
+    implementation 'androidx.security:security-crypto:1.0.0'
+    // HTTP + WebSocket (Supabase REST & Realtime Phoenix protocol).
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // QR code generation for the TV login screen.
+    implementation 'com.google.zxing:core:3.5.3'
+
+    testImplementation 'junit:junit:4.13.2'
+    // Real org.json for JVM unit tests (android.jar stubs throw).
+    testImplementation 'org.json:json:20240303'
+}

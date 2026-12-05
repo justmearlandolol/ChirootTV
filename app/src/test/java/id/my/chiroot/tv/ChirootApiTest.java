@@ -1,0 +1,100 @@
+package id.my.chiroot.tv;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import id.my.chiroot.tv.data.ChirootApi;
+
+/**
+ * Pins the PostgREST query contract to the website's js/app.js builders
+ * (fetchPublicSongs / fetchMySongs / playlist refreshers).
+ */
+public class ChirootApiTest {
+
+    @Test
+    public void publicSongs_default_isNewestPublicPage() {
+        String q = ChirootApi.publicSongsQuery("newest", "", 24, 0);
+        assertEquals("/rest/v1/songs?select=" + ChirootApi.SONG_SELECT
+                + "&visibility=eq.public"
+                + "&order=published_at.desc.nullslast"
+                + "&limit=24", q);
+    }
+
+    @Test
+    public void publicSongs_search_buildsTitleOrOwnerIlike() {
+        String q = ChirootApi.publicSongsQuery("newest", "neon sky", 24, 0);
+        assertTrue(q.contains("&or=(title.ilike.*neon%20sky*"
+                + ",owner_name.ilike.*neon%20sky*)"));
+    }
+
+    @Test
+    public void publicSongs_sorts_matchWebsite() {
+        assertTrue(ChirootApi.publicSongsQuery("oldest", "", 24, 0)
+                .contains("&order=published_at.asc.nullslast"));
+        assertTrue(ChirootApi.publicSongsQuery("title", "", 24, 0)
+                .contains("&order=title.asc"));
+    }
+
+    @Test
+    public void publicSongs_offset_onlyWhenPositive() {
+        assertTrue(ChirootApi.publicSongsQuery("newest", "", 24, 24)
+                .contains("&offset=24"));
+        assertTrue(!ChirootApi.publicSongsQuery("newest", "", 24, 0)
+                .contains("&offset="));
+    }
+
+    @Test
+    public void mySongs_filtersOwnerNewestFirst() {
+        String q = ChirootApi.mySongsQuery("abc-123");
+        assertEquals("/rest/v1/songs?select=" + ChirootApi.SONG_SELECT
+                + "&owner_id=eq.abc-123&order=created_at.desc", q);
+    }
+
+    @Test
+    public void likedSongs_usesSongLikesEmbed() {
+        String q = ChirootApi.likedSongsQuery("u1");
+        assertEquals("/rest/v1/song_likes?select=added_at,songs("
+                + ChirootApi.SONG_SELECT + ")"
+                + "&user_id=eq.u1&order=added_at.desc", q);
+    }
+
+    @Test
+    public void publicPlaylists_ordersAndSearch() {
+        assertEquals("/rest/v1/playlists?select=" + ChirootApi.PL_SELECT
+                + "&visibility=eq.public&order=created_at.desc,id.desc",
+                ChirootApi.publicPlaylistsQuery("newest", ""));
+        assertTrue(ChirootApi.publicPlaylistsQuery("oldest", "")
+                .contains("&order=created_at.asc,id.asc"));
+        assertTrue(ChirootApi.publicPlaylistsQuery("name", "")
+                .contains("&order=name.asc,id.asc"));
+        assertTrue(ChirootApi.publicPlaylistsQuery("newest", "lo fi")
+                .contains("&or=(name.ilike.*lo%20fi*,creator_name.ilike.*lo%20fi*)"));
+    }
+
+    @Test
+    public void myPlaylists_filtersOwner() {
+        String q = ChirootApi.myPlaylistsQuery("u2");
+        assertEquals("/rest/v1/playlists?select=" + ChirootApi.PL_SELECT
+                + "&owner_id=eq.u2&order=created_at.desc,id.desc", q);
+    }
+
+    @Test
+    public void playlistDetail_filtersById() {
+        assertEquals("/rest/v1/playlists?select=" + ChirootApi.PL_SELECT
+                + "&id=eq.pl-9", ChirootApi.playlistDetailQuery("pl-9"));
+    }
+
+    @Test
+    public void plSelect_embedsPlaylistItemsSongsGraph() {
+        assertTrue(ChirootApi.PL_SELECT.contains(
+                "playlist_items(position,added_at,song_id,songs("
+                        + ChirootApi.SONG_SELECT + "))"));
+    }
+
+    @Test
+    public void enc_spaceBecomesPercent20() {
+        assertEquals("a%20b", ChirootApi.enc("a b"));
+    }
+}

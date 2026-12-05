@@ -1,0 +1,4 @@
+// Chiroot TV — root build script (pure Java Android TV, no Kotlin plugin).
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
