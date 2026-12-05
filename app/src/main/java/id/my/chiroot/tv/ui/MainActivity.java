@@ -31,7 +31,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int NAV_PLAYLISTS = 3;
     private static final int NAV_SETTINGS = 4;
 
-    private View[] navItems;
+    private TextView[] navItems;
     private TextView profileInitial;
     private TextView profileName;
     private TextView profileSub;
@@ -43,7 +43,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        navItems = new View[]{
+        navItems = new TextView[]{
                 findViewById(R.id.nav_songs),
                 findViewById(R.id.nav_my_songs),
                 findViewById(R.id.nav_discover),

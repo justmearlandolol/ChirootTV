@@ -30,6 +30,7 @@ import id.my.chiroot.tv.auth.AuthManager;
 import id.my.chiroot.tv.auth.Session;
 import id.my.chiroot.tv.data.ChirootApi;
 import id.my.chiroot.tv.data.Playlist;
+import id.my.chiroot.tv.ui.adapters.PlaylistAdapter;
 
 /**
  * Playlists — public playlists (anon-readable, website
