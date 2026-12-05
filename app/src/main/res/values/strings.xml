@@ -141,8 +141,6 @@
     <string name="action_remove_playlist">Hapus dari playlist</string>
     <string name="action_pick_playlist">Pilih playlist</string>
     <string name="action_no_playlists">Belum ada playlist — buat dulu di tab Playlist.</string>
-    <string name="action_sign_in">Masuk untuk suka &amp; playlist</string>
-    <string name="action_cancel">Batal</string>
     <string name="action_failed">Gagal</string>
     <string name="toast_liked_added">Ditambahkan ke Liked Songs</string>
     <string name="toast_liked_removed">Dihapus dari Liked Songs</string>
