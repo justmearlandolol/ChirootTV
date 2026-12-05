@@ -328,6 +328,20 @@ jobs:
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
           echo "::notice::shot-3 ok ($(stat -c%s shot-3-login-focus.png) bytes)"
 
+          # --- shot-11: Google OAuth launch (Login is top, focus was moved
+          # RIGHT to "Muat Ulang QR" for shot-3 → LEFT back to Google → ENTER) ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
+          echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | { grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" || true; } \
+            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done || true
+          timeout 15 "$ADB_BIN" shell input keyevent 4    # BACK from browser/error
+          sleep 1
+
           # ===== Milestone C: shell + every screen (guest mode, real data) =====
           # Songs (public catalog, loaded from Supabase)
           timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
@@ -393,21 +407,6 @@ jobs:
           sleep 4
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-10-playlist-detail.png
           echo "::notice::shot-10 ok ($(stat -c%s shot-10-playlist-detail.png) bytes)"
-
-          # --- shot-11: Google OAuth launch (real authorize URL) ---
-          # LoginActivity is (correctly) not exported — route through Splash:
-          # fresh install has no session → NO_SESSION → Login, focus = Google.
-          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
-          sleep 6
-          timeout 15 "$ADB_BIN" shell input keyevent 23   # ENTER on Google button
-          sleep 4
-          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
-          echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
-          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
-            | { grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" || true; } \
-            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done || true
-          timeout 15 "$ADB_BIN" shell input keyevent 4    # back from browser
-          sleep 1
 
           # --- shot-12: deep-link callback (invalid code → PKCE exchange → error state) ---
           timeout 30 "$ADB_BIN" shell am start -a android.intent.action.VIEW \
