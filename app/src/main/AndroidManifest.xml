@@ -42,8 +42,8 @@
             android:screenOrientation="landscape" />
 
         <!-- TV shell (Songs / My Songs / Discover / Playlist / Settings).
-             exported so TV launchers & shortcuts can deep-link
-             (e.g. --es open_playlist <id>); the screen itself only reads
+             Exported so TV launchers and shortcuts can deep-link to a
+             playlist (extra "open_playlist"); the screen itself only reads
              public data for guests and the local session for owners. -->
         <activity
             android:name=".ui.MainActivity"
