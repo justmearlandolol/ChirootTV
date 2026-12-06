@@ -137,7 +137,8 @@ public final class MusicPlayerManager {
             publish();
             return;
         }
-        queue.setQueue(playable, start);
+        final int startIndex = start; // effectively final for the lambda
+        queue.setQueue(playable, startIndex);
         urlRetries = 0;
         preparedOnce = false;
         pendingError = null;
@@ -150,7 +151,7 @@ public final class MusicPlayerManager {
                 publish();
                 return;
             }
-            controller.setMediaItems(items, start, 0);
+            controller.setMediaItems(items, startIndex, 0);
             controller.prepare();
             controller.setPlayWhenReady(true);
             preparedOnce = true;
