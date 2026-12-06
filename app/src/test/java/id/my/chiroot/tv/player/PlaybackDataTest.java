@@ -9,7 +9,6 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 import java.util.Arrays;
-import java.util.List;
 
 import id.my.chiroot.tv.data.Song;
 
@@ -67,27 +66,21 @@ public class PlaybackDataTest {
         assertNull(song(null, null).audioUrl(BASE));
     }
 
-    // --- MediaItemFactory -------------------------------------------------
+    // --- MediaItemFactory (pure mapping only; building real MediaItems
+    // needs android.net.Uri, proven end-to-end by the CI playback shots) ---
 
     @Test
-    public void mediaItem_carriesSongIdTitleArtistAndUrl() throws JSONException {
+    public void mediaId_isSongId() throws JSONException {
         Song s = song("755eac3d/a0dc988d.mp3", "chiroot-shared");
-        androidx.media3.common.MediaItem item =
-                MediaItemFactory.fromSong(s, BASE);
-        assertEquals("s1", item.mediaId);
-        assertEquals(BASE + "/storage/v1/object/public/chiroot-shared/"
-                + "755eac3d/a0dc988d.mp3", item.localConfiguration.uri.toString());
-        assertEquals("Telepatia", item.mediaMetadata.title.toString());
-        assertEquals("Kali uchis", item.mediaMetadata.artist.toString());
+        assertEquals("s1", MediaItemFactory.mediaId(s));
+        assertEquals("", MediaItemFactory.mediaId(null));
     }
 
     @Test
-    public void mediaItemWithoutAudio_isSkipped() throws JSONException {
-        assertNull(MediaItemFactory.fromSong(song("", "chiroot-shared"), BASE));
-        List<androidx.media3.common.MediaItem> items = MediaItemFactory.fromQueue(
-                Arrays.asList(song("a.mp3", "chiroot-shared"),
-                        song("", "chiroot-shared")), BASE);
-        assertEquals(1, items.size());
+    public void unplayableSongsHaveNoUrl_forFactoryToSkip() throws JSONException {
+        // play() filters with audioUrl() before MediaItemFactory runs.
+        assertNull(song("", "chiroot-shared").audioUrl(BASE));
+        assertNull(song(null, null).audioUrl(BASE));
     }
 
     // --- QueueManager -----------------------------------------------------
