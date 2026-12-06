@@ -38,6 +38,8 @@
     <string name="action_logout">Keluar</string>
     <string name="action_sign_in">Masuk</string>
     <string name="guest_label">Tamu — jelajahi tanpa akun</string>
+    <string name="chiroot_user_fallback">Chiroot User</string>
+    <string name="rail_toggle_desc">Buka atau ciutkan menu navigasi</string>
     <string name="action_back">Kembali</string>
 
     <!-- Songs (public catalog) -->

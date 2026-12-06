@@ -1,8 +1,17 @@
 package id.my.chiroot.tv.ui;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Outline;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewOutlineProvider;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -11,6 +20,9 @@ import androidx.fragment.app.Fragment;
 import id.my.chiroot.tv.R;
 import id.my.chiroot.tv.auth.AuthManager;
 import id.my.chiroot.tv.auth.Session;
+import id.my.chiroot.tv.data.ChirootApi;
+import id.my.chiroot.tv.data.ProfileInfo;
+import id.my.chiroot.tv.util.CoverLoader;
 
 /**
  * Chiroot TV shell — left nav rail (Songs / My Songs / Discover / Playlist /
@@ -35,6 +47,18 @@ public class MainActivity extends AppCompatActivity {
     private TextView profileInitial;
     private TextView profileName;
     private TextView profileSub;
+
+    // --- Collapsible rail (session-scoped, owner requirement) ----------
+    private View navRail;
+    private View railToggle;
+    private TextView navLogoBrand;
+    private LinearLayout navProfileTexts;
+    private LinearLayout navProfileRow;
+    private ImageView profileAvatar;
+    private String[] navLabels;
+    /** Remembered for the whole app session (static survives navigation). */
+    private static boolean railExpanded = true;
+
     private int current = -1;
     private boolean showingDetail;
 
@@ -53,12 +77,36 @@ public class MainActivity extends AppCompatActivity {
         profileInitial = findViewById(R.id.nav_profile_initial);
         profileName = findViewById(R.id.nav_profile_name);
         profileSub = findViewById(R.id.nav_profile_sub);
+        navRail = findViewById(R.id.nav_rail);
+        railToggle = findViewById(R.id.nav_rail_toggle);
+        navLogoBrand = findViewById(R.id.nav_logo_brand);
+        navProfileTexts = findViewById(R.id.nav_profile_texts);
+        navProfileRow = findViewById(R.id.nav_profile);
+        profileAvatar = findViewById(R.id.nav_profile_avatar);
+
+        navLabels = new String[navItems.length];
+        for (int i = 0; i < navItems.length; i++) {
+            navLabels[i] = navItems[i].getText().toString();
+        }
+        railToggle.setOnClickListener(v -> setRailExpanded(!railExpanded));
+        // Circular crop for the real avatar (default initial stays beneath).
+        profileAvatar.setClipToOutline(true);
+        profileAvatar.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline outline) {
+                outline.setOval(0, 0, v.getWidth(), v.getHeight());
+            }
+        });
+        applyRail(railExpanded, false);
+        // Deterministic initial focus: first rail item (existing D-pad shot
+        // flows all start from Songs; the toggle sits above it).
+        navRail.post(() -> navItems[0].requestFocus());
 
         for (int i = 0; i < navItems.length; i++) {
             final int index = i;
             navItems[i].setOnClickListener(v -> select(index));
         }
-        findViewById(R.id.nav_profile).setOnClickListener(v -> {
+        navProfileRow.setOnClickListener(v -> {
             if (AuthManager.get(this).isSignedIn()) {
                 select(NAV_SETTINGS);
             } else {
@@ -92,20 +140,59 @@ public class MainActivity extends AppCompatActivity {
         outState.putBoolean("detail", showingDetail);
     }
 
+    /**
+     * Footer identity from real backend data only (owner requirement):
+     * profiles.display_name → auth user_metadata → "Chiroot User" fallback.
+     * A full Gmail address is NEVER the primary profile name.
+     */
     private void bindProfile() {
         Session session = AuthManager.get(this).current();
+        String fallback = getString(R.string.chiroot_user_fallback);
         if (session == null) {
             profileInitial.setText("T");
             profileName.setText(R.string.guest_label);
             profileSub.setText(R.string.action_sign_in);
-        } else {
-            String email = session.email == null ? "" : session.email;
-            String label = email.isEmpty() ? session.userId : email;
-            String initial = label.isEmpty() ? "?" : label.substring(0, 1).toUpperCase();
-            profileInitial.setText(initial);
-            profileName.setText(label);
-            profileSub.setText(R.string.nav_settings);
+            profileAvatar.setImageDrawable(null);
+            return;
         }
+        // Instant honest fallback while both profile fetches run — never email.
+        profileInitial.setText("C");
+        profileName.setText(fallback);
+        profileSub.setText(R.string.nav_settings);
+        profileAvatar.setImageDrawable(null);
+
+        final String[] displayName = {null};
+        final String[] pfp = {null};
+        final org.json.JSONObject[] metadata = {null};
+        final java.util.concurrent.atomic.AtomicInteger pending =
+                new java.util.concurrent.atomic.AtomicInteger(2);
+        final Runnable compose = () -> {
+            if (pending.decrementAndGet() != 0) {
+                return;
+            }
+            String name = ProfileInfo.resolveName(displayName[0], metadata[0], fallback);
+            String avatar = ProfileInfo.resolveAvatar(pfp[0], metadata[0]);
+            profileName.setText(name);
+            profileInitial.setText(ProfileInfo.initial(name));
+            if (avatar != null) {
+                CoverLoader.loadAvatar(avatar, profileAvatar);
+            } else {
+                profileAvatar.setImageDrawable(null);
+            }
+        };
+        ChirootApi.fetchProfile(session.userId, session.accessToken, (row, message) -> {
+            if (row != null) {
+                displayName[0] = row.optString("display_name", "");
+                pfp[0] = row.optString("pfp", "");
+            }
+            compose.run();
+        });
+        ChirootApi.fetchAuthUser(session.accessToken, (row, message) -> {
+            if (row != null) {
+                metadata[0] = row.optJSONObject("user_metadata");
+            }
+            compose.run();
+        });
     }
 
     private Fragment createFragment(int index) {
@@ -137,13 +224,100 @@ public class MainActivity extends AppCompatActivity {
 
     private void highlight() {
         for (int i = 0; i < navItems.length; i++) {
-            navItems[i].setSelected(i == current);
-            if (i == current) {
-                navItems[i].setTextColor(getResources().getColor(R.color.star_dark, null));
-            } else {
-                navItems[i].setTextColor(getResources().getColor(R.color.text_primary, null));
-            }
+            boolean selected = i == current;
+            navItems[i].setSelected(selected);
+            int color = getResources().getColor(
+                    selected ? R.color.star_dark : R.color.text_primary, null);
+            navItems[i].setTextColor(color);
+            // Collapsed rail shows icons only — recolor the active icon
+            // (lime) so the selected tab stays identifiable (owner req).
+            navItems[i].setCompoundDrawableTintList(ColorStateList.valueOf(color));
         }
+    }
+
+    // --- Collapsible sidebar ---------------------------------------------
+
+    private void setRailExpanded(boolean expanded) {
+        if (expanded == railExpanded) {
+            return;
+        }
+        railExpanded = expanded;
+        applyRail(expanded, true);
+    }
+
+    /** Applies rail width + label state; animates when {@code animate}. */
+    private void applyRail(final boolean expanded, boolean animate) {
+        if (expanded) {
+            restoreRailLabels();
+        } else {
+            hideRailLabels();
+        }
+        final LinearLayout.LayoutParams lp =
+                (LinearLayout.LayoutParams) navRail.getLayoutParams();
+        final int targetW = dp(expanded ? 216 : 72);
+        if (!animate) {
+            lp.width = targetW;
+            navRail.setLayoutParams(lp);
+            return;
+        }
+        final int startW = lp.width > 0 ? lp.width : targetW;
+        ValueAnimator anim = ValueAnimator.ofInt(startW, targetW);
+        anim.setDuration(260);
+        anim.setInterpolator(new DecelerateInterpolator());
+        anim.addUpdateListener(a -> {
+            lp.width = (int) a.getAnimatedValue();
+            navRail.setLayoutParams(lp);
+        });
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                // Focus must never be lost on state change (owner req).
+                if (getCurrentFocus() == null) {
+                    railToggle.requestFocus();
+                }
+            }
+        });
+        anim.start();
+    }
+
+    /** Collapsed: icons only, centered — no text labels anywhere. */
+    private void hideRailLabels() {
+        for (int i = 0; i < navItems.length; i++) {
+            navItems[i].setText("");
+            navItems[i].setGravity(android.view.Gravity.CENTER);
+        }
+        navLogoBrand.setVisibility(View.GONE);
+        navProfileTexts.setVisibility(View.GONE);
+        LinearLayout.LayoutParams toggleLp =
+                (LinearLayout.LayoutParams) railToggle.getLayoutParams();
+        toggleLp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        railToggle.setLayoutParams(toggleLp);
+        LinearLayout.LayoutParams footLp =
+                (LinearLayout.LayoutParams) navProfileRow.getLayoutParams();
+        footLp.gravity = android.view.Gravity.CENTER;
+        navProfileRow.setLayoutParams(footLp);
+    }
+
+    /** Expanded: labels + original layout restored. */
+    private void restoreRailLabels() {
+        for (int i = 0; i < navItems.length; i++) {
+            navItems[i].setText(navLabels[i]);
+            navItems[i].setGravity(android.view.Gravity.CENTER_VERTICAL);
+        }
+        navLogoBrand.setVisibility(View.VISIBLE);
+        navProfileTexts.setVisibility(View.VISIBLE);
+        LinearLayout.LayoutParams toggleLp =
+                (LinearLayout.LayoutParams) railToggle.getLayoutParams();
+        toggleLp.gravity = android.view.Gravity.END;
+        railToggle.setLayoutParams(toggleLp);
+        LinearLayout.LayoutParams footLp =
+                (LinearLayout.LayoutParams) navProfileRow.getLayoutParams();
+        footLp.gravity = android.view.Gravity.CENTER_VERTICAL;
+        navProfileRow.setLayoutParams(footLp);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     /** Playlists → "Saya" tab (from My Songs "Lihat Semua"). */

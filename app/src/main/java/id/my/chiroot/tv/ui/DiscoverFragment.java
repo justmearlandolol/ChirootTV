@@ -53,6 +53,7 @@ public class DiscoverFragment extends Fragment {
         RecyclerView row = view.findViewById(R.id.discover_row);
         row.setLayoutManager(new LinearLayoutManager(requireContext(),
                 RecyclerView.HORIZONTAL, false));
+        row.addItemDecoration(SpaceItemDecoration.linear(dp(14)));
         row.setAdapter(adapter);
 
         view.findViewById(R.id.discover_hero).setOnClickListener(v ->

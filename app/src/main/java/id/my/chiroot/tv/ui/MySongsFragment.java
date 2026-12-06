@@ -73,6 +73,8 @@ public class MySongsFragment extends Fragment {
         }, Math.round(200 * getResources().getDisplayMetrics().density));
         playlistsRow.setLayoutManager(new LinearLayoutManager(requireContext(),
                 RecyclerView.HORIZONTAL, false));
+        playlistsRow.addItemDecoration(SpaceItemDecoration.linear(
+                (int) (14 * getResources().getDisplayMetrics().density + 0.5f)));
         playlistsRow.setAdapter(playlistAdapter);
 
         view.findViewById(R.id.mysongs_liked_card).setOnClickListener(v -> {

@@ -37,6 +37,39 @@ public final class CoverLoader {
     private CoverLoader() {
     }
 
+    /**
+     * Avatar values come in two real forms: {@code data:image/…;base64,…}
+     * (profiles.pfp) and plain https URLs — route accordingly.
+     */
+    public static void loadAvatar(final String value, final ImageView target) {
+        if (target == null) {
+            return;
+        }
+        if (value == null || value.isEmpty()) {
+            target.setImageDrawable(null);
+            return;
+        }
+        if (!value.startsWith("data:")) {
+            load(value, target);
+            return;
+        }
+        final int comma = value.indexOf(',');
+        final String b64 = comma >= 0 ? value.substring(comma + 1) : value;
+        IO.execute(() -> {
+            try {
+                byte[] bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bmp == null) {
+                    return;
+                }
+                CACHE.put(value, bmp);
+                MAIN.post(() -> target.setImageBitmap(bmp));
+            } catch (IllegalArgumentException ignored) {
+                // keep placeholder
+            }
+        });
+    }
+
     /** Loads {@code url} into {@code target}; keeps current drawable on failure. */
     public static void load(final String url, final ImageView target) {
         if (url == null || url.isEmpty() || target == null) {

@@ -472,6 +472,45 @@ jobs:
             | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done || true
           ls -la shot-*.png
 
+          # --- shot-14: collapsible sidebar (D-pad: UP → toggle at rail top,
+          # ENTER → collapse; assert collapsed width + icons-only, shoot,
+          # then expand back) ---
+          timeout 15 "$ADB_BIN" shell input keyevent 19
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          timeout 60 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+          timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/ui_collapsed.xml 2>/dev/null || true
+          python3 - <<'PY'
+          import re, sys
+          try:
+              x = open('/tmp/ui_collapsed.xml', encoding='utf-8', errors='replace').read()
+          except FileNotFoundError:
+              print('::error::uiautomator dump missing'); sys.exit(1)
+          rail = None; songs = None
+          for m in re.finditer(r'<node[^>]*>', x):
+              tag = m.group(0)
+              if 'id.my.chiroot.tv:id/nav_rail' in tag:
+                  rail = tag
+              if 'id.my.chiroot.tv:id/nav_songs' in tag:
+                  songs = tag
+          assert rail, 'nav_rail node missing from dump'
+          b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', rail)
+          assert b, 'nav_rail bounds missing'
+          w = int(b.group(3)) - int(b.group(1))
+          print(f'collapsed rail width = {w}px')
+          assert w < 220, f'rail did not collapse (width={w}px, expanded is 432px)'
+          if songs is not None:
+              t = re.search(r'text="([^"]*)"', songs)
+              assert t and t.group(1) == '', f'nav label still present: {t.group(1)!r}'
+          print('collapsed sidebar verified: icons-only rail')
+          PY
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-14-collapsed-sidebar.png
+          echo "::notice::shot-14 ok ($(stat -c%s shot-14-collapsed-sidebar.png) bytes)"
+          # Expand back (toggle keeps focus after the animation)
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+
       - name: Collect crash diagnostics
         if: always()
         shell: bash
@@ -537,7 +576,8 @@ jobs:
                    shot-4-songs.png shot-4b-focus-grid.png shot-5-mysongs.png \
                    shot-6-discover.png shot-7-playlists.png shot-8-settings.png \
                    shot-9-search.png shot-10-playlist-detail.png \
-                   shot-11-google-oauth.png shot-12-callback.png; do
+                   shot-11-google-oauth.png shot-12-callback.png \
+                   shot-14-collapsed-sidebar.png; do
             # Contents API butuh 'sha' blob lama saat file sudah ada.
             GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
               "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)

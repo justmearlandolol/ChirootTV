@@ -71,6 +71,8 @@ public class PlaylistDetailFragment extends Fragment {
         });
         RecyclerView tracks = view.findViewById(R.id.pl_detail_tracks);
         tracks.setLayoutManager(new LinearLayoutManager(requireContext()));
+        tracks.addItemDecoration(SpaceItemDecoration.linear(
+                (int) (8 * getResources().getDisplayMetrics().density + 0.5f)));
         tracks.setAdapter(adapter);
 
         view.findViewById(R.id.pl_detail_back).setOnClickListener(v -> {

@@ -91,9 +91,12 @@ public class SongsFragment extends Fragment {
         searchRow = view.findViewById(R.id.songs_search_row);
         searchInput = view.findViewById(R.id.songs_search_input);
 
-        adapter = new SongAdapter(this::onSongClick, dp(196));
+        // 0 = match_parent: cards fill each grid cell; SpaceItemDecoration
+        // provides consistent 14dp gaps (owner: 12–16dp, keep it dense).
+        adapter = new SongAdapter(this::onSongClick, 0);
         RecyclerView grid = view.findViewById(R.id.songs_grid);
         grid.setLayoutManager(new GridLayoutManager(requireContext(), 4));
+        grid.addItemDecoration(SpaceItemDecoration.grid(dp(14), 4));
         grid.setAdapter(adapter);
 
         view.findViewById(R.id.songs_search_btn).setOnClickListener(v -> openSearch());

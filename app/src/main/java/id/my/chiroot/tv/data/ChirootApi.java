@@ -365,6 +365,20 @@ public final class ChirootApi {
 
     // --- Account ------------------------------------------------------
 
+    /**
+     * Auth user object ({@code GET /auth/v1/user}) — carries
+     * {@code user_metadata} (Google name/picture) used as profile fallback.
+     */
+    public static void fetchAuthUser(String bearer, final ObjectCallback cb) {
+        Supabase.getRaw("/auth/v1/user", bearer, (code, json, transport) -> {
+            if (transport != null || code >= 400 || json == null) {
+                cb.onDone(null, errorMessage(json, code, transport));
+                return;
+            }
+            cb.onDone(json, null);
+        });
+    }
+
     public static void fetchProfile(String uid, String bearer, final ObjectCallback cb) {
         Supabase.getRaw(profileQuery(uid), bearer, (code, json, transport) -> {
             if (transport != null || code >= 400) {

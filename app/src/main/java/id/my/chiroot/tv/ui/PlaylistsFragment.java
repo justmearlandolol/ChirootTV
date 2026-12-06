@@ -78,6 +78,8 @@ public class PlaylistsFragment extends Fragment {
         });
         RecyclerView grid = view.findViewById(R.id.playlists_grid);
         grid.setLayoutManager(new GridLayoutManager(requireContext(), 4));
+        grid.addItemDecoration(SpaceItemDecoration.grid(
+                (int) (14 * getResources().getDisplayMetrics().density + 0.5f), 4));
         grid.setAdapter(adapter);
 
         tabPublic.setOnClickListener(v -> switchTab(false));
