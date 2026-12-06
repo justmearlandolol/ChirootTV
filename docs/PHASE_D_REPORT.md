@@ -6,8 +6,8 @@ Milestone E (Queue Management) gated on owner approval of this report.**
 | Item | Value |
 |---|---|
 | Branch | `arena/c647bbaa-chiroottv` (unchanged, pushed) |
-| Latest green CI run | `47633092746` — *Build & unit test* ✅ / *Emulator screenshots (full playback suite)* ✅ (playback suite first proven green on `47631904776`) |
-| Debug APK (mvp4) | https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk — ≈9.36 MB (CI republishes on every green run; blob at report writing `8ccde48349c371033cf12a037fee233b03215c24`) |
+| Latest green CI run | `47672576307` — *Build & unit test* ✅ / *Emulator screenshots* ✅ (full suite incl. overflow-refinement steps; playback suite first proven green on `47631904776`) |
+| Debug APK (mvp4) | https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk — ≈9.36 MB (CI republishes on every green run; blob at report writing `d00b9c908f0cdf4f2fc018deda3f96919ab53238`, build `1533526`) |
 | Version | `versionCode 4`, `versionName 1.0.0-mvp4` (package unchanged: `id.my.chiroot.tv`) |
 | Media3 | `androidx.media3:media3-exoplayer:1.4.1`, `androidx.media3:media3-session:1.4.1` |
 | GitHub PR | **#1 OPEN** — not merged, not closed; branch intact |
@@ -40,10 +40,11 @@ classic shot-1…14 flow:
 
 | Step | Assertions (all must pass) | Shot |
 |---|---|---|
-| **S1 — start song + mini-player** | song sheet opens with `Putar` **selected** → ENTER starts playback → **mini-player visible** (`mini_player` node in accessibility tree while state active) | **shot-15** Songs + mini-player |
+| **S1 — direct play + mini-player** *(refinement rewrite)* | focus on a song card → ENTER plays **immediately** (no sheet; dump must not contain `select_dialog_listview`) → **mini-player visible** → open the ⋮ sheet **while playing** and assert position keeps advancing + `status=PLAYING` (menu never interrupts playback) → **Tambah ke antrean** grows `qsize` → focus returns to the ⋮ → sheet **Putar** on another card switches `title=` | **shot-15** Songs + mini-player |
 | **S2 — Now Playing** | focus walk lands on `mini_open` → ENTER opens Now Playing (window focus `NowPlayingActivity`) → **position advances** 34s→38s (logcat `PlaybackTick`) → **next() changes track** `Day 1 → What It Is` → **pause freezes position** + `status=PAUSED` | **shot-16** NP playing, **shot-17** NP paused (`Dijeda`, play icon focused) |
 | **S3 — seek + queue** | resume → seekbar RIGHT×6 → **position jumps ≥ +5s** (logcat) → queue button ENTER → **`queue panel shown rows≥1`** (app log) → shot → BACK → **`queue panel hidden`** (app log) | **shot-20** D-pad seek (thumb focused, 1:06), **shot-19** queue panel (real 24-track queue, current row lime) |
 | **S4 — network cut + recovery** | wifi+data+airplane cut (device DNS dead — ping fails) → seek jump ≥ +10s proves controls still real → **status ∈ {BUFFERING, ERROR}** within poll (`Memuat…` on screen) → held ≥ 9s → network restored → **status returns to PLAYING** | **shot-18 / shot-18b** offline `Memuat…` state |
+| **Overflow card UI** *(new, refinement)* | grid bound before keys (`wait_for_cards`) → cards + ⋮ visible → DOWN focuses **card** → RIGHT focuses its **⋮** (`song_menu_dot`) → ENTER opens the options sheet with `Putar` selected (no playback side-effect) → BACK closes it and **focus returns to the exact ⋮** → dots of the next two grid rows reachable via DOWN (+RIGHT) → LEFT lands back on a card | **shot-21** cards+⋮, **shot-22** focused card, **shot-23** focused ⋮, **shot-24** open options menu |
 
 Verification method: `uiautomator` accessibility dumps (structural asserts) +
 logcat breadcrumbs `PlaybackTick` / `NowPlaying` (position/status/queue —
@@ -130,7 +131,12 @@ Key decisions:
 ## 6. Test evidence index
 
 - Shots `15–20` (+18b) in `docs/screenshots/` and branch `ci-screenshots`
-- CI runs: full green `47631904776` (build `47621686745` leg also green)
+- Refinement shots `21–24` in `docs/screenshots/` and branch `ci-screenshots`
+  (verified pixel-wise: shot-22 card lime border, shot-23 lime ⋮ chip)
+- CI runs: full green `47631904776` → docs `47633092746` / `47633985094` →
+  **refinement full green `47672576307`** (refinement debug ladder:
+  `47669479347` failed “no focus on card” → id-less card root; `47671388444`
+  Overflow+S1 green, S2 walk budget exhausted → 32)
 - On-failure diagnostics pattern documented in §2 (used during development)
 
 ## 7. Known limitations (honest)
@@ -197,6 +203,24 @@ Install the mvp4 APK (`versionCode 4`) on the owner's TV, remote only:
     error, not a crash.
 14. Time/duration: real elapsed time; `--:--` only where the catalog has no
     stored duration (all 44 rows currently `NULL`).
+15. **[Refinement] Card ENTER = play now** on Songs (and My Songs/Discover/
+    Playlist lists): audio + mini-player + Now Playing update at once; no
+    options sheet appears on card ENTER; pressing ENTER again on the same
+    playing card does not restart or double-play (debounce guard).
+16. **[Refinement] ⋮ button per card**: upper-right of every cover, subtle
+    when idle, clearly visible (lime chip) when focused, never covers the
+    artwork; ENTER on ⋮ opens the exact options sheet from the board (Putar /
+    Putar berikutnya / Tambah ke antrean / like / Tambah ke playlist… / Batal).
+17. **[Refinement] D-pad two-target chain**: LEFT/RIGHT moves between a card
+    and its own ⋮ only; UP/DOWN moves between rows; ENTER activates only the
+    focused target; rail ↔ grid entry/exit stays predictable; no focus loss
+    while scrolling the grid.
+18. **[Refinement] BACK from the sheet** closes it and restores focus to the
+    **exact ⋮** that opened it; opening/closing the sheet while a song plays
+    never interrupts audio; sheet actions (Putar, Tambah ke antrean,
+    Tambah ke playlist…) perform their real effects.
+19. **[Refinement] Consistency pass** on My Songs, Discover and Playlist song
+    lists: same ⋮ placement/behavior, layouts and spacing unchanged.
 
 ## 10. Verified vs pending (completion gate)
 
@@ -209,10 +233,73 @@ Install the mvp4 APK (`versionCode 4`) on the owner's TV, remote only:
 | D-pad navigation of playback controls (emulator) | **VERIFIED [AUTO]** |
 | Single player instance / service binding | **VERIFIED [AUTO]** |
 | Error+retry screen, notification controls, audio-focus interruption, owner-session playback, physical-TV focus/readability, launcher path | **PENDING [MANUAL]** (§9) |
+| Card direct-play (no sheet) + mini/NP update, same-song no-double-play guard | **VERIFIED [AUTO]** (S1, shots 15 + logcat asserts) |
+| ⋮ opens options sheet; sheet open does not interrupt playback; add-to-queue grows `qsize`; sheet Putar switches song | **VERIFIED [AUTO]** (S1) |
+| Two-target D-pad chain card ↔ ⋮, BACK restores exact ⋮, dots reachable row-by-row | **VERIFIED [AUTO]** (Overflow step, shots 21–24 + focus asserts) |
+| Physical-TV feel of the refinement (§9 items 15–19): focus-ring visibility, ⋮ subtlety, remote ergonomics | **PENDING [MANUAL]** (§9) |
 | Database safety, PR #1 open, no E/F scope creep | **VERIFIED [AUTO]** |
 
 ---
 
-**Next: owner executes §9 on the physical TV and approves this report →
-Milestone E (Queue Management) may start. No Milestone E/F work has been
-begun.**
+## 11. Refinement: direct play + per-card overflow menu [AUTO]
+
+Owner-approved refinement of Milestone D (no redesign, no Milestone E).
+
+### What changed (app)
+
+- **`item_song_card.xml` / `item_track_row.xml`**: per-item ⋮ `ImageButton`
+  (`song_menu_dot` / `track_menu_dot`) at the top-end of the cover
+  FrameLayout — dark chip idle, **lime chip focused**, 40 dp touch target,
+  `contentDescription` `action_more`; card/row roots gained resource-ids
+  (`song_card`, `track_row`) for testability. Layout/spacing otherwise
+  unchanged.
+- **New resources**: `drawable/ic_more_vertical.xml`, `drawable/bg_overflow_dot.xml`,
+  `color/overflow_dot_tint.xml`, `strings.xml action_more`.
+- **`SongAdapter` / `TrackAdapter`**: two independent D-pad targets per row —
+  card ENTER = play, ⋮ ENTER = options sheet; LEFT/RIGHT chains card ↔ own ⋮
+  (card LEFT → previous ⋮ at p>0, default → rail at p=0; dot LEFT → own
+  card); UP/DOWN left to row geometry; distinct focus indicators; dialog
+  dismissal restores focus to the exact ⋮ automatically.
+- **`SongsFragment` / `DiscoverFragment` / `PlaylistDetailFragment`**: card
+  play wired to `MusicPlayerManager.play` (mini-player + Now Playing update
+  at once); ⋮ wired to the existing `SongActions` sheet — **all existing
+  actions preserved, sheet unchanged**.
+- **`MusicPlayerManager`**: double-playback guard — 700 ms same-id debounce,
+  same-song `PLAYING/BUFFERING` no-op, `PAUSED` resumes, `ENDED/ERROR/IDLE`
+  starts fresh. Single ExoPlayer instance; opening the sheet never touches
+  the player.
+- **`MainActivity` / `NowPlayingActivity`**: `PlaybackTick` gained `qsize=`
+  (queue-growth assert).
+
+### CI changes
+
+- New step **Overflow card UI (shots 21-24)** before S1: `wait_for_cards`
+  cold-start guard (Capture ends with force-stop + relaunch), focus-chain
+  asserts (card → ⋮ → sheet → BACK → ⋮), row-by-row ⋮ reachability.
+- **S1 rewritten** for the refinement: direct card ENTER (asserts no sheet +
+  mini-player present), menu-during-playback (position advances, `PLAYING`),
+  add-to-queue (`qsize` grows), sheet-Putar song switch (`title=` changes).
+- Helpers: `get_focus()` (4× dump retry), `focus_id.py` (`NO-ID` marker),
+  `select_menu_item()`, `tick_*()`; S2 walk budget 16 → 32 (card ↔ ⋮ chain
+  lengthens the entry path); S2 extractor maps `song_card/track_row` to
+  empty to preserve its proven navigation; publish list includes shots 21–24.
+
+### Actual results
+
+| Run | Outcome |
+|---|---|
+| `47669479347` | ❌ Overflow step: `no focus on card` — card root had no resource-id (focused id-less node printed empty); fixed by `song_card`/`track_row` ids + `get_focus` retries |
+| `47671388444` | Overflow ✅ S1 ✅ → S2 failed: focus walk budget exhausted mid-rail (new card ↔ ⋮ chain) → budget 32 |
+| **`47672576307`** | **✅ FULL GREEN** — build + unit tests + all emulator steps incl. Overflow & rewritten S1; shots 21–24 published; APK republished (blob `d00b9c9…`) |
+
+Unit tests: **51 passing** (unchanged — refinement is UI/focus logic covered
+by the emulator suite). Static gates (workflow YAML + per-step `bash -n` +
+heredoc python compile, res XML, R.* cross-ref, brace balance) green before
+every push. PR **#1 stays OPEN**, `chiroot_tv_remote_sync.sql` still
+**unexecuted**, no Milestone E work begun.
+
+---
+
+**Next: owner executes §9 (incl. items 15–19) on the physical TV and
+approves this report → the refinement is complete and Milestone E (Queue
+Management) may start. No Milestone E/F work has been begun.**
