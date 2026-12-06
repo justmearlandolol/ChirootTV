@@ -536,77 +536,138 @@ jobs:
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.5
 
-          # ===== Milestone D: real Media3 playback (guest plays public
-          # catalog; every step is D-pad only, no touch/mouse) =====
+
+      - name: "Playback: start song + mini-player (shot-15)"
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
           dump_ui() {
             timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
           }
-          # focus = toggle (after shot-14) → DOWN to Songs → RIGHT search → DOWN card
+          # focus=toggle after shot-14 → DOWN Songs → RIGHT search → DOWN card
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 22
           sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.6
-          # ENTER → action sheet → ENTER on first item ("Putar")
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.2
+          dump_ui
+          python3 - <<'PY'
+          import re, sys
+          def fail(msg):
+              print(f'::error::S1 sheet: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if not x.strip():
+                  fail('empty ui dump after card ENTER')
+              if 'Putar' not in x:
+                  fail('action sheet without "Putar" — dump head: ' + x[:350].replace('\n', ' '))
+              print('::notice::S1: sheet open, Putar present')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
+          PY
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          echo "::notice::playback: Putar dipilih (sheet tertutup)"
+          echo "::notice::S1: Putar selected"
           sleep 5
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          assert 'id.my.chiroot.tv:id/mini_player' in x, 'mini-player not visible after play'
-          print('::notice::shot-15: mini-player visible')
+          def fail(msg):
+              print(f'::error::S1 mini: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if 'id.my.chiroot.tv:id/mini_player' not in x:
+                  fail('mini-player NOT visible after play — dump head: ' + x[:350].replace('\n', ' '))
+              print('::notice::S1: mini-player visible (playback active)')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-15: Songs + mini-player (real playback running) ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-15-songs-miniplayer.png
           echo "::notice::shot-15 ok ($(stat -c%s shot-15-songs-miniplayer.png) bytes)"
 
-          # Card → LEFT to rail → DOWN×6 → mini-open → Now Playing
+      - name: "Playback: Now Playing position/next/pause (shots 16-17)"
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          dump_ui() {
+            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+          }
+          # Card → LEFT rail → DOWN×6 → mini-open → Now Playing
           timeout 15 "$ADB_BIN" shell input keyevent 21
           sleep 0.5
           for i in 1 2 3 4 5 6; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.3; done
-          timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus \
-            | while IFS= read -r l; do echo "::notice::focus@mini: $l"; done || true
+          FOCUS=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+          echo "::notice::S2 focus-before-open: $FOCUS"
+          case "$FOCUS" in
+            *mini_open*) ;;
+            *) echo "::error::S2 focus not on mini_open: $FOCUS"; exit 1 ;;
+          esac
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 2
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          assert 'id.my.chiroot.tv:id/np_play' in x, 'Now Playing screen did not open'
-          m = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_pos' in t.group(0):
-                  mm = re.search(r'text="([^"]*)"', t.group(0)); m = mm.group(1) if mm else None
-          assert m and m != '--:--', f'no real position yet: {m!r}'
-          open('/tmp/pos1.txt', 'w').write(m)
-          print(f'::notice::np position t0 = {m}')
+          def fail(msg):
+              print(f'::error::S2 open: {msg}'); sys.exit(1)
+          def node(resid):
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              for t in re.finditer(r'<node[^>]*>', x):
+                  g = t.group(0)
+                  if f'resource-id="id.my.chiroot.tv:id/{resid}"' in g:
+                      mm = re.search(r'text="([^"]*)"', g)
+                      return mm.group(1) if mm else ''
+              return None
+          try:
+              if node('np_play') is None:
+                  fail('Now Playing did not open — head: ' + open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()[:350].replace('\n', ' '))
+              pos = node('np_pos')
+              if pos is None or pos == '--:--':
+                  fail(f'no real position yet: {pos!r}')
+              open('/tmp/pos1.txt', 'w').write(pos)
+              print(f'::notice::S2: np position t0 = {pos}')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
           sleep 3
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          m = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_pos' in t.group(0):
-                  mm = re.search(r'text="([^"]*)"', t.group(0)); m = mm.group(1) if mm else None
-          t0 = open('/tmp/pos1.txt').read()
-          assert m and m != t0, f'position did NOT advance (fake playback?): {t0} -> {m}'
-          print(f'::notice::np position t1 = {m} (advanced — real playback) ')
+          def fail(msg):
+              print(f'::error::S2 advance: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              pos = state = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  g = t.group(0)
+                  if 'id.my.chiroot.tv:id/np_pos' in g:
+                      pos = re.search(r'text="([^"]*)"', g).group(1)
+                  if 'id.my.chiroot.tv:id/np_state' in g:
+                      state = re.search(r'text="([^"]*)"', g).group(1)
+              t0 = open('/tmp/pos1.txt').read()
+              if pos is None or pos == t0:
+                  fail(f'position did NOT advance (state={state!r}): {t0} -> {pos}')
+              print(f'::notice::S2: position advanced {t0} -> {pos} (state={state})')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-16: Now Playing while PLAYING (focus on play/pause) ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-16-nowplaying-playing.png
           echo "::notice::shot-16 ok ($(stat -c%s shot-16-nowplaying-playing.png) bytes)"
 
-          # Next track: focus play → RIGHT to Next → ENTER → title changes
+          # Next: focus play → RIGHT Next → ENTER → title changes
           dump_ui
           python3 -c "
           import re
@@ -623,17 +684,25 @@ jobs:
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          title = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_title_text' in t.group(0):
-                  title = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          t0 = open('/tmp/title1.txt').read().strip()
-          assert title and title != t0, f'next() did not change track: {t0!r} -> {title!r}'
-          print(f'::notice::next() ok: {t0!r} -> {title!r}')
+          def fail(msg):
+              print(f'::error::S2 next: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              title = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  if 'id.my.chiroot.tv:id/np_title_text' in t.group(0):
+                      title = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
+              t0 = open('/tmp/title1.txt').read().strip()
+              if not title or title == t0:
+                  fail(f'next() did not change track: {t0!r} -> {title!r}')
+              print(f'::notice::S2: next() ok {t0!r} -> {title!r}')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
 
-          # Pause (ENTER on play/pause, default focus) → position freezes
+          # Pause: ENTER (focus back on play) → frozen position
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1
           dump_ui
@@ -649,26 +718,41 @@ jobs:
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          m = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_pos' in t.group(0):
-                  m = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          p0 = open('/tmp/pause1.txt').read().strip()
-          assert m == p0, f'paused position moved (not really paused): {p0} -> {m}'
-          state = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                  state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          assert state == 'Dijeda', f'expected Dijeda state, got {state!r}'
-          print('::notice::pause verified: position frozen, state=Dijeda')
+          def fail(msg):
+              print(f'::error::S2 pause: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              pos = state = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  g = t.group(0)
+                  if 'id.my.chiroot.tv:id/np_pos' in g:
+                      pos = re.search(r'text="([^"]*)"', g).group(1)
+                  if 'id.my.chiroot.tv:id/np_state' in g:
+                      state = re.search(r'text="([^"]*)"', g).group(1)
+              p0 = open('/tmp/pause1.txt').read().strip()
+              if pos != p0:
+                  fail(f'paused position moved: {p0} -> {pos} (state={state!r})')
+              if state != 'Dijeda':
+                  fail(f'expected Dijeda, got {state!r} (pos={pos!r})')
+              print('::notice::S2: pause verified (frozen + Dijeda)')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-17: Now Playing while PAUSED ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-17-nowplaying-paused.png
           echo "::notice::shot-17 ok ($(stat -c%s shot-17-nowplaying-paused.png) bytes)"
 
-          # Resume (ENTER) → seek bar: UP + RIGHT×6 (real seek, position jump)
+      - name: "Playback: seek + queue (shots 20/19)"
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          dump_ui() {
+            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+          }
+          # Resume → focus seek → RIGHT×6 → position jumps
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1
           timeout 15 "$ADB_BIN" shell input keyevent 19
@@ -688,22 +772,28 @@ jobs:
           python3 - <<'PY'
           import re, sys
           def mmss(s):
-              p = s.split(':'); return int(p[0])*60 + int(p[1])
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          m = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_pos' in t.group(0):
-                  m = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          p0 = mmss(open('/tmp/seek1.txt').read().strip())
-          assert m and mmss(m) >= p0 + 5, f'seek did not jump: {p0} -> {m}'
-          print(f'::notice::seek ok: {p0}s -> {mmss(m)}s')
+              p = s.split(':'); return int(p[0]) * 60 + int(p[1])
+          def fail(msg):
+              print(f'::error::S3 seek: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              pos = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  if 'id.my.chiroot.tv:id/np_pos' in t.group(0):
+                      pos = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
+              p0 = mmss(open('/tmp/seek1.txt').read().strip())
+              if pos is None or mmss(pos) < p0 + 5:
+                  fail(f'seek did not jump: {p0}s -> {pos!r}')
+              print(f'::notice::S3: seek ok {p0}s -> {mmss(pos)}s')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-20: D-pad focused player control (seek bar, lime ring) ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-20-dpad-focused-controls.png
           echo "::notice::shot-20 ok ($(stat -c%s shot-20-dpad-focused-controls.png) bytes)"
 
-          # Queue: DOWN → play → RIGHT×3 (next, repeat, queue) → ENTER
+          # Queue: DOWN play → RIGHT×3 (next, repeat, queue) → ENTER
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.4
           for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
@@ -712,32 +802,54 @@ jobs:
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          assert 'id.my.chiroot.tv:id/np_queue_panel' in x, 'queue panel did not open'
-          rows = [t for t in re.finditer(r'<node[^>]*>', x)
-                  if 'id.my.chiroot.tv:id/queue_row_title' in t.group(0)]
-          assert len(rows) >= 1, 'queue panel has no rows'
-          print(f'::notice::queue panel open with {len(rows)} rows')
+          def fail(msg):
+              print(f'::error::S3 queue: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if 'id.my.chiroot.tv:id/np_queue_panel' not in x:
+                  fail('queue panel did not open — head: ' + x[:350].replace('\n', ' '))
+              rows = [t for t in re.finditer(r'<node[^>]*>', x)
+                      if 'id.my.chiroot.tv:id/queue_row_title' in t.group(0)]
+              if len(rows) < 1:
+                  fail('queue panel has no rows')
+              print(f'::notice::S3: queue open with {len(rows)} rows')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-19: queue preview ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-19-queue-preview.png
           echo "::notice::shot-19 ok ($(stat -c%s shot-19-queue-preview.png) bytes)"
-          timeout 15 "$ADB_BIN" shell input keyevent 4    # BACK closes panel only
+          timeout 15 "$ADB_BIN" shell input keyevent 4
           sleep 0.8
           dump_ui
-          python3 -c "
+          python3 - <<'PY'
           import sys
-          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
-          assert 'id.my.chiroot.tv:id/np_queue_panel' not in x.replace('visibility=\"gone\"','') or 'np_queue_panel' not in x, 'panel still open'
-          print('::notice::queue panel closed via BACK')
-          "
+          def fail(msg):
+              print(f'::error::S3 queue-close: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if 'id.my.chiroot.tv:id/np_queue_panel' in x:
+                  fail('queue panel still open after BACK')
+              print('::notice::S3: queue closed via BACK')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
+          PY
 
-          # Buffering + error + recovery: kill wifi → seek past buffer →
-          # capture loading, then error+retry, then reconnect + retry works.
+      - name: "Playback: offline buffering/error + recovery (shot 18)"
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          dump_ui() {
+            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+          }
+          # Offline: wifi off → seek past buffer → loading/error → recover
           timeout 15 "$ADB_BIN" shell svc wifi disable
           sleep 1
-          # focus: queue btn → LEFT×3 to play → UP to seek → RIGHT×15
           for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 21; sleep 0.25; done
           timeout 15 "$ADB_BIN" shell input keyevent 19
           sleep 0.4
@@ -746,38 +858,50 @@ jobs:
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          state = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                  state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          assert state in ('Memuat…', 'Terjadi kesalahan'), f'expected buffering/error, got {state!r}'
-          print(f'::notice::offline state = {state}')
+          def fail(msg):
+              print(f'::error::S4 offline: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              state = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  if 'id.my.chiroot.tv:id/np_state' in t.group(0):
+                      state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
+              if state not in ('Memuat…', 'Terjadi kesalahan'):
+                  fail(f'expected buffering/error, got {state!r}')
+              print(f'::notice::S4: offline state = {state}')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-18: loading/buffering (or error while offline) ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18-buffering.png
           echo "::notice::shot-18 ok ($(stat -c%s shot-18-buffering.png) bytes)"
           sleep 9
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          state = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                  state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          assert state in ('Memuat…', 'Terjadi kesalahan'), f'expected buffering/error, got {state!r}'
-          if state == 'Terjadi kesalahan':
-              assert 'id.my.chiroot.tv:id/np_retry' in x, 'error without retry button'
-          print(f'::notice::offline state (settled) = {state}')
+          def fail(msg):
+              print(f'::error::S4 settled: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              state = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  if 'id.my.chiroot.tv:id/np_state' in t.group(0):
+                      state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
+              if state not in ('Memuat…', 'Terjadi kesalahan'):
+                  fail(f'expected buffering/error settled, got {state!r}')
+              if state == 'Terjadi kesalahan' and 'id.my.chiroot.tv:id/np_retry' not in x:
+                  fail('error state without retry button')
+              print(f'::notice::S4: settled state = {state}')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-
-          # --- shot-18b: clear error + retry option ---
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18b-playback-error.png
           echo "::notice::shot-18b ok ($(stat -c%s shot-18b-playback-error.png) bytes)"
 
-          # Reconnect → ENTER on retry (auto-focused) → playback recovers
+          # Reconnect → ENTER retry (auto-focused on error) → recovery
           timeout 15 "$ADB_BIN" shell svc wifi enable
           sleep 4
           timeout 15 "$ADB_BIN" shell input keyevent 23
@@ -785,15 +909,23 @@ jobs:
           dump_ui
           python3 - <<'PY'
           import re, sys
-          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-          state = None
-          for t in re.finditer(r'<node[^>]*>', x):
-              if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                  state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-          assert state in ('Diputar', 'Memuat…'), f'retry did not recover: {state!r}'
-          print(f'::notice::recovery after retry = {state}')
+          def fail(msg):
+              print(f'::error::S4 recovery: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              state = None
+              for t in re.finditer(r'<node[^>]*>', x):
+                  if 'id.my.chiroot.tv:id/np_state' in t.group(0):
+                      state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
+              if state not in ('Diputar', 'Memuat…'):
+                  fail(f'retry did not recover, state={state!r}')
+              print(f'::notice::S4: recovery = {state}')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
           PY
-          echo "::notice::Milestone D playback shots complete"
+          echo "::notice::Milestone D playback steps complete"
 
       - name: Collect crash diagnostics
         if: always()
