@@ -74,7 +74,17 @@ public class MainActivity extends AppCompatActivity {
     private final Runnable miniTicker = new Runnable() {
         @Override
         public void run() {
-            renderMini(MusicPlayerManager.get(MainActivity.this).getState());
+            PlaybackState st =
+                    MusicPlayerManager.get(MainActivity.this).getState();
+            if (st.isActive()) {
+                // CI reads real position/status from logcat (uiautomator
+                // cannot dump a hierarchy whose text changes every tick).
+                android.util.Log.d("PlaybackTick",
+                        "pos=" + (st.positionMs / 1000)
+                                + " status=" + st.status
+                                + " title=" + st.title);
+            }
+            renderMini(st);
             miniTick.postDelayed(this, 1000);
         }
     };
@@ -195,30 +205,62 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** Renders the real player state into the mini-player (GONE when idle). */
+    // Dedupe caches (identical setText/setImageResource every tick fires
+    // accessibility events → uiautomator "could not get idle state").
+    private String lastMiniTitle;
+    private String lastMiniArtist;
+    private String lastMiniArtwork;
+    private int lastMiniProgress = -1;
+    private boolean lastMiniPlaying;
+
     private void renderMini(PlaybackState s) {
         if (miniPlayer == null) {
             return;
         }
         if (s == null || !s.isActive()) {
-            miniPlayer.setVisibility(View.GONE);
+            if (miniPlayer.getVisibility() != View.GONE) {
+                miniPlayer.setVisibility(View.GONE);
+            }
+            lastMiniTitle = null;
+            lastMiniArtist = null;
+            lastMiniArtwork = null;
+            lastMiniProgress = -1;
             return;
         }
         miniPlayer.setVisibility(View.VISIBLE);
-        miniTitle.setText(s.title);
-        miniArtist.setText(s.artist == null ? "" : s.artist);
-        if (s.artworkUrl != null && !s.artworkUrl.isEmpty()) {
-            CoverLoader.load(s.artworkUrl, miniArt);
-        } else {
-            miniArt.setImageResource(R.mipmap.ic_launcher);
+        if (!s.title.equals(lastMiniTitle)) {
+            lastMiniTitle = s.title;
+            miniTitle.setText(s.title);
+        }
+        String artist = s.artist == null ? "" : s.artist;
+        if (!artist.equals(lastMiniArtist)) {
+            lastMiniArtist = artist;
+            miniArtist.setText(artist);
+        }
+        String artwork = s.artworkUrl == null ? "" : s.artworkUrl;
+        if (!artwork.equals(lastMiniArtwork)) {
+            lastMiniArtwork = artwork;
+            if (!artwork.isEmpty()) {
+                CoverLoader.load(artwork, miniArt);
+            } else {
+                miniArt.setImageResource(R.mipmap.ic_launcher);
+            }
         }
         int p = s.durationMs > 0
                 ? (int) (s.positionMs * 1000 / s.durationMs) : 0;
-        miniProgress.setProgress(Math.max(0, Math.min(1000, p)));
+        p = Math.max(0, Math.min(1000, p));
+        if (p != lastMiniProgress) {
+            lastMiniProgress = p;
+            miniProgress.setProgress(p);
+        }
         boolean playing = s.status == PlaybackState.Status.PLAYING
                 || s.status == PlaybackState.Status.BUFFERING;
-        miniPlayPause.setImageResource(playing
-                ? android.R.drawable.ic_media_pause
-                : android.R.drawable.ic_media_play);
+        if (playing != lastMiniPlaying) {
+            lastMiniPlaying = playing;
+            miniPlayPause.setImageResource(playing
+                    ? android.R.drawable.ic_media_pause
+                    : android.R.drawable.ic_media_play);
+        }
     }
 
     private void bindProfile() {

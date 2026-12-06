@@ -74,8 +74,17 @@ public class NowPlayingActivity extends AppCompatActivity {
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
+            PlaybackState st = manager.getState();
             if (!userSeeking) {
-                render(manager.getState());
+                render(st);
+            }
+            if (st.isActive()) {
+                // CI reads real position/status from logcat (uiautomator
+                // cannot dump a hierarchy whose text changes every tick).
+                android.util.Log.d("PlaybackTick",
+                        "pos=" + (st.positionMs / 1000)
+                                + " status=" + st.status
+                                + " title=" + st.title);
             }
             tick.postDelayed(this, 500);
         }
@@ -208,47 +217,76 @@ public class NowPlayingActivity extends AppCompatActivity {
         }
     }
 
+    // Dedupe caches: re-setting identical text/icons every tick fires
+    // accessibility events that make uiautomator dumps fail with
+    // "could not get idle state" while playback runs.
+    private PlaybackState.Status lastStatus;
+    private String lastTitle;
+    private String lastArtist;
+    private String lastArtwork;
+    private int lastRepeatRes = -1;
+    private String lastQueueSummary;
+    private int lastQueueSize = -1;
+    private int lastQueueIndex = -1;
+    private String lastDurLabel;
+    private String lastErrorText;
+
     private void render(PlaybackState s) {
         if (s == null) {
             return;
         }
-        // Metadata
-        titleView.setText(s.title.isEmpty()
-                ? getString(R.string.playback_idle) : s.title);
-        artistView.setText(s.artist == null ? "" : s.artist);
-        if (s.artworkUrl != null && !s.artworkUrl.isEmpty()) {
-            CoverLoader.load(s.artworkUrl, art);
-        } else {
-            art.setImageResource(R.mipmap.ic_launcher);
+        // Metadata (only when actually changed)
+        String title = s.title.isEmpty()
+                ? getString(R.string.playback_idle) : s.title;
+        if (!title.equals(lastTitle)) {
+            lastTitle = title;
+            titleView.setText(title);
+        }
+        String artist = s.artist == null ? "" : s.artist;
+        if (!artist.equals(lastArtist)) {
+            lastArtist = artist;
+            artistView.setText(artist);
+        }
+        String artwork = s.artworkUrl == null ? "" : s.artworkUrl;
+        if (!artwork.equals(lastArtwork)) {
+            lastArtwork = artwork;
+            if (!artwork.isEmpty()) {
+                CoverLoader.load(artwork, art);
+            } else {
+                art.setImageResource(R.mipmap.ic_launcher);
+            }
         }
 
-        // State label + play icon (always reflects the real player state)
-        switch (s.status) {
-            case PLAYING:
-                stateView.setText(R.string.np_state_playing);
-                playBtn.setImageResource(android.R.drawable.ic_media_pause);
-                break;
-            case BUFFERING:
-                stateView.setText(R.string.np_state_buffering);
-                playBtn.setImageResource(android.R.drawable.ic_media_pause);
-                break;
-            case PAUSED:
-                stateView.setText(R.string.np_state_paused);
-                playBtn.setImageResource(android.R.drawable.ic_media_play);
-                break;
-            case ENDED:
-                stateView.setText(R.string.np_state_ended);
-                playBtn.setImageResource(android.R.drawable.ic_media_play);
-                break;
-            case ERROR:
-                stateView.setText(R.string.np_state_error);
-                playBtn.setImageResource(android.R.drawable.ic_media_play);
-                break;
-            case IDLE:
-            default:
-                stateView.setText(R.string.np_state_paused);
-                playBtn.setImageResource(android.R.drawable.ic_media_play);
-                break;
+        // State label + play icon (only on real state transitions)
+        if (s.status != lastStatus) {
+            lastStatus = s.status;
+            switch (s.status) {
+                case PLAYING:
+                    stateView.setText(R.string.np_state_playing);
+                    playBtn.setImageResource(android.R.drawable.ic_media_pause);
+                    break;
+                case BUFFERING:
+                    stateView.setText(R.string.np_state_buffering);
+                    playBtn.setImageResource(android.R.drawable.ic_media_pause);
+                    break;
+                case PAUSED:
+                    stateView.setText(R.string.np_state_paused);
+                    playBtn.setImageResource(android.R.drawable.ic_media_play);
+                    break;
+                case ENDED:
+                    stateView.setText(R.string.np_state_ended);
+                    playBtn.setImageResource(android.R.drawable.ic_media_play);
+                    break;
+                case ERROR:
+                    stateView.setText(R.string.np_state_error);
+                    playBtn.setImageResource(android.R.drawable.ic_media_play);
+                    break;
+                case IDLE:
+                default:
+                    stateView.setText(R.string.np_state_paused);
+                    playBtn.setImageResource(android.R.drawable.ic_media_play);
+                    break;
+            }
         }
 
         // Error panel with real retry — focus the retry so D-pad users can
@@ -256,13 +294,18 @@ public class NowPlayingActivity extends AppCompatActivity {
         if (s.status == PlaybackState.Status.ERROR) {
             boolean fresh = errorPanel.getVisibility() != View.VISIBLE;
             errorPanel.setVisibility(View.VISIBLE);
-            errorText.setText(s.errorMessage != null
-                    ? s.errorMessage : getString(R.string.playback_error_generic));
+            String err = s.errorMessage != null
+                    ? s.errorMessage : getString(R.string.playback_error_generic);
+            if (fresh || !err.equals(lastErrorText)) {
+                lastErrorText = err;
+                errorText.setText(err);
+            }
             if (fresh) {
                 retryBtn.requestFocus();
             }
         } else {
             errorPanel.setVisibility(View.GONE);
+            lastErrorText = null;
         }
 
         // Progress (only real player position)
@@ -271,27 +314,47 @@ public class NowPlayingActivity extends AppCompatActivity {
                     ? (int) (s.positionMs * 1000 / s.durationMs) : 0;
             seek.setProgress(Math.max(0, Math.min(1000, p)));
             posView.setText(s.positionLabel());
-            durView.setText(s.durationLabel());
+            String dur = s.durationLabel();
+            if (!dur.equals(lastDurLabel)) {
+                lastDurLabel = dur;
+                durView.setText(dur);
+            }
         }
 
         // Toggles
         shuffleBtn.setAlpha(s.shuffle ? 1f : 0.55f);
+        int repeatRes;
+        float repeatAlpha;
         if (s.repeatMode == 1) {
-            repeatBtn.setImageResource(R.drawable.ic_repeat_one);
-            repeatBtn.setAlpha(1f);
+            repeatRes = R.drawable.ic_repeat_one;
+            repeatAlpha = 1f;
         } else if (s.repeatMode == 2) {
-            repeatBtn.setImageResource(R.drawable.ic_repeat);
-            repeatBtn.setAlpha(1f);
+            repeatRes = R.drawable.ic_repeat;
+            repeatAlpha = 1f;
         } else {
-            repeatBtn.setImageResource(R.drawable.ic_repeat);
-            repeatBtn.setAlpha(0.55f);
+            repeatRes = R.drawable.ic_repeat;
+            repeatAlpha = 0.55f;
+        }
+        repeatBtn.setAlpha(repeatAlpha);
+        if (repeatRes != lastRepeatRes) {
+            lastRepeatRes = repeatRes;
+            repeatBtn.setImageResource(repeatRes);
         }
 
-        // Queue panel
-        queueSummary.setText(getString(R.string.np_queue_count,
-                Math.max(0, s.queueIndex + 1), s.queueSize));
-        queueAdapter.submit(manager.getQueue(), s.queueIndex);
-        queueEmpty.setVisibility(queueAdapter.getItemCount() == 0
-                ? View.VISIBLE : View.GONE);
+        // Queue panel (rebuild only when queue/index actually changed —
+        // submitting every 500ms keeps the view hierarchy never-idle)
+        String qSummary = getString(R.string.np_queue_count,
+                Math.max(0, s.queueIndex + 1), s.queueSize);
+        if (!qSummary.equals(lastQueueSummary)) {
+            lastQueueSummary = qSummary;
+            queueSummary.setText(qSummary);
+        }
+        if (s.queueSize != lastQueueSize || s.queueIndex != lastQueueIndex) {
+            lastQueueSize = s.queueSize;
+            lastQueueIndex = s.queueIndex;
+            queueAdapter.submit(manager.getQueue(), s.queueIndex);
+            queueEmpty.setVisibility(queueAdapter.getItemCount() == 0
+                    ? View.VISIBLE : View.GONE);
+        }
     }
 }

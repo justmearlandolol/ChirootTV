@@ -18,6 +18,7 @@
         android:layout_marginTop="6dp"
         android:contentDescription="@string/np_seek"
         android:focusable="false"
+        android:importantForAccessibility="no"
         android:indeterminate="false"
         android:max="1000"
         android:paddingStart="0dp"

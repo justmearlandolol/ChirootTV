@@ -717,54 +717,40 @@ jobs:
           sleep 2
           dump_ui
           python3 - <<'PY'
-          import re, sys
+          import re, sys, subprocess
           def fail(msg):
               print(f'::error::S2 open: {msg}'); sys.exit(1)
-          def node(resid):
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              for t in re.finditer(r'<node[^>]*>', x):
-                  g = t.group(0)
-                  if f'resource-id="id.my.chiroot.tv:id/{resid}"' in g:
-                      mm = re.search(r'text="([^"]*)"', g)
-                      return mm.group(1) if mm else ''
-              return None
           try:
-              if node('np_play') is None:
-                  fail('Now Playing did not open — head: ' + open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()[:350].replace('\n', ' '))
-              pos = node('np_pos')
-              if pos is None or pos == '--:--':
-                  fail(f'no real position yet: {pos!r}')
-              open('/tmp/pos1.txt', 'w').write(pos)
-              print(f'::notice::S2: np position t0 = {pos}')
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              np_open = 'id.my.chiroot.tv:id/np_play' in x
+              if not np_open:
+                  f = subprocess.run(['sh', '-c',
+                         'dumpsys window 2>/dev/null | grep -m1 mCurrentFocus'],
+                         capture_output=True, text=True).stdout
+                  if 'NowPlayingActivity' not in f:
+                      fail('Now Playing did not open — focus: ' + f.strip()
+                           + ' head: ' + x[:300].replace(chr(10), ' '))
+              print('::notice::S2: Now Playing open')
           except SystemExit:
               raise
           except Exception as e:
               fail(f'{type(e).__name__}: {e}')
           PY
+          # Position from PlaybackTick logcat — np_pos is excluded from the
+          # accessibility tree on purpose so dumps stay idle-able.
+          POS0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S2 pos t0='$POS0'"
+          test -n "$POS0" || { echo "::error::S2 no PlaybackTick line yet"; exit 1; }
           sleep 3
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S2 advance: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              pos = state = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  g = t.group(0)
-                  if 'id.my.chiroot.tv:id/np_pos' in g:
-                      pos = re.search(r'text="([^"]*)"', g).group(1)
-                  if 'id.my.chiroot.tv:id/np_state' in g:
-                      state = re.search(r'text="([^"]*)"', g).group(1)
-              t0 = open('/tmp/pos1.txt').read()
-              if pos is None or pos == t0:
-                  fail(f'position did NOT advance (state={state!r}): {t0} -> {pos}')
-              print(f'::notice::S2: position advanced {t0} -> {pos} (state={state})')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          POS1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S2 pos t1='$POS1'"
+          if [ -z "$POS1" ] || [ "$POS1" -le "$POS0" ]; then
+            echo "::error::S2 position did NOT advance: $POS0 -> $POS1"
+            exit 1
+          fi
+          echo "::notice::S2: position advanced ${POS0}s -> ${POS1}s"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-16-nowplaying-playing.png
           echo "::notice::shot-16 ok ($(stat -c%s shot-16-nowplaying-playing.png) bytes)"
 
@@ -803,44 +789,25 @@ jobs:
               fail(f'{type(e).__name__}: {e}')
           PY
 
-          # Pause: ENTER (focus back on play) → frozen position
+          # Pause: ENTER (focus back on play) → frozen position (logcat)
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 1
-          dump_ui
-          python3 -c "
-          import re
-          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
-          for t in re.finditer(r'<node[^>]*>',x):
-              g=t.group(0)
-              if 'id.my.chiroot.tv:id/np_pos' in g:
-                  print(re.search(r'text=\"([^\"]*)\"',g).group(1)); break
-          " > /tmp/pause1.txt
+          sleep 1.5
+          P0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          S0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2)
+          echo "S2 pause: pos=$P0 status=$S0"
           sleep 2.5
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S2 pause: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              pos = state = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  g = t.group(0)
-                  if 'id.my.chiroot.tv:id/np_pos' in g:
-                      pos = re.search(r'text="([^"]*)"', g).group(1)
-                  if 'id.my.chiroot.tv:id/np_state' in g:
-                      state = re.search(r'text="([^"]*)"', g).group(1)
-              p0 = open('/tmp/pause1.txt').read().strip()
-              if pos != p0:
-                  fail(f'paused position moved: {p0} -> {pos} (state={state!r})')
-              if state != 'Dijeda':
-                  fail(f'expected Dijeda, got {state!r} (pos={pos!r})')
-              print('::notice::S2: pause verified (frozen + Dijeda)')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          P1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          S1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2)
+          echo "S2 pause later: pos=$P1 status=$S1"
+          if [ "$S1" != "PAUSED" ] || [ -z "$P1" ] || [ "$P1" != "$P0" ]; then
+            echo "::error::S2 pause failed: pos $P0->$P1 status $S0->$S1 (want frozen + PAUSED)"
+            exit 1
+          fi
+          echo "::notice::S2: pause verified (frozen ${P0}s + PAUSED)"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-17-nowplaying-paused.png
           echo "::notice::shot-17 ok ($(stat -c%s shot-17-nowplaying-paused.png) bytes)"
 
@@ -886,44 +853,25 @@ jobs:
               fi
             fi
           }
-          # Resume → focus seek → RIGHT×6 → position jumps
+          # Resume → focus seek → RIGHT×6 → position jumps (logcat)
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 1
+          sleep 1.5
+          SK0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S3 seek from='$SK0'"
+          test -n "$SK0" || { echo "::error::S3 no pos before seek"; exit 1; }
           timeout 15 "$ADB_BIN" shell input keyevent 19
           sleep 0.4
-          dump_ui
-          python3 -c "
-          import re
-          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
-          for t in re.finditer(r'<node[^>]*>',x):
-              g=t.group(0)
-              if 'id.my.chiroot.tv:id/np_pos' in g:
-                  print(re.search(r'text=\"([^\"]*)\"',g).group(1)); break
-          " > /tmp/seek1.txt
           for i in 1 2 3 4 5 6; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.25; done
-          sleep 1
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def mmss(s):
-              p = s.split(':'); return int(p[0]) * 60 + int(p[1])
-          def fail(msg):
-              print(f'::error::S3 seek: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              pos = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  if 'id.my.chiroot.tv:id/np_pos' in t.group(0):
-                      pos = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-              p0 = mmss(open('/tmp/seek1.txt').read().strip())
-              if pos is None or mmss(pos) < p0 + 5:
-                  fail(f'seek did not jump: {p0}s -> {pos!r}')
-              print(f'::notice::S3: seek ok {p0}s -> {mmss(pos)}s')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          sleep 1.5
+          SK1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S3 seek to='$SK1'"
+          if [ -z "$SK1" ] || [ "$SK1" -lt $((SK0 + 5)) ]; then
+            echo "::error::S3 seek did not jump: ${SK0}s -> ${SK1}s (want >= +5)"
+            exit 1
+          fi
+          echo "::notice::S3: seek ok ${SK0}s -> ${SK1}s"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-20-dpad-focused-controls.png
           echo "::notice::shot-20 ok ($(stat -c%s shot-20-dpad-focused-controls.png) bytes)"
 

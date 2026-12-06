@@ -130,6 +130,7 @@
                     android:layout_width="72dp"
                     android:layout_height="wrap_content"
                     android:contentDescription="@string/np_seek"
+                    android:importantForAccessibility="no"
                     android:text="0:00"
                     android:textColor="@color/text_secondary"
                     android:textSize="15sp" />
@@ -140,6 +141,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:contentDescription="@string/np_seek"
+                    android:importantForAccessibility="no"
                     android:focusable="true"
                     android:max="1000"
                     android:progressDrawable="@drawable/seekbar_lime" />
