@@ -982,7 +982,7 @@ jobs:
           timeout 15 "$ADB_BIN" shell svc data disable || true
           timeout 15 "$ADB_BIN" shell cmd connectivity airplane-mode enable || true
           sleep 2
-          PING=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -2 | tr '\n' ' ')
+          PING=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -2 | tr '\n' ' ' || true)
           echo "S4 ping after cut: $PING"
           for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 21; sleep 0.25; done
           timeout 15 "$ADB_BIN" shell input keyevent 19
@@ -1026,7 +1026,7 @@ jobs:
           timeout 15 "$ADB_BIN" shell svc data enable || true
           timeout 15 "$ADB_BIN" shell svc wifi enable
           sleep 5
-          PING2=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -1)
+          PING2=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -1 || true)
           echo "S4 ping after restore: $PING2"
           timeout 15 "$ADB_BIN" shell input keyevent 23
           ST3=""
