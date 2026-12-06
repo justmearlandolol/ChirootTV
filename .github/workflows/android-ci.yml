@@ -552,7 +552,15 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            # Remove first: a failed dump must NOT leave a stale file that
+            # silently passes/fails later asserts.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
           }
           # focus=toggle after shot-14 → DOWN Songs → RIGHT search → DOWN card
@@ -622,8 +630,12 @@ jobs:
               print(f'::error::S1 mini: {msg}'); sys.exit(1)
           try:
               x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if not x.strip():
+                  fail('EMPTY ui dump after play (uiautomator failed)')
               if 'id.my.chiroot.tv:id/mini_player' not in x:
-                  fail('mini-player NOT visible after play — dump head: ' + x[:350].replace('\n', ' '))
+                  fail('mini-player NOT visible after play — head: '
+                       + x[:350].replace(chr(10), ' ')
+                       + ' | hasSheet=' + str('select_dialog_listview' in x))
               print('::notice::S1: mini-player visible (playback active)')
           except SystemExit:
               raise
@@ -648,7 +660,15 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            # Remove first: a failed dump must NOT leave a stale file that
+            # silently passes/fails later asserts.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
           }
           # Card → LEFT rail → DOWN×6 → mini-open → Now Playing
@@ -807,7 +827,15 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            # Remove first: a failed dump must NOT leave a stale file that
+            # silently passes/fails later asserts.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
           }
           # Resume → focus seek → RIGHT×6 → position jumps
@@ -911,7 +939,15 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            # Remove first: a failed dump must NOT leave a stale file that
+            # silently passes/fails later asserts.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
+                break
+              fi
+              sleep 1
+            done
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
           }
           # Offline: wifi off → seek past buffer → loading/error → recover
