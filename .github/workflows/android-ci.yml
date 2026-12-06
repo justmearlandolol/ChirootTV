@@ -968,84 +968,62 @@ jobs:
               fi
             fi
           }
-          # Offline: wifi off → seek past buffer → loading/error → recover
+          # Offline: wifi off → seek past buffer → buffering/error → recover.
+          # Status comes from PlaybackTick logcat — uiautomator cannot dump
+          # while the position text ticks (still PLAYING from buffer).
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
           timeout 15 "$ADB_BIN" shell svc wifi disable
           sleep 1
           for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 21; sleep 0.25; done
           timeout 15 "$ADB_BIN" shell input keyevent 19
           sleep 0.4
           for i in $(seq 1 15); do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.1; done
-          sleep 1.2
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S4 offline: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              state = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                      state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-              if state not in ('Memuat…', 'Terjadi kesalahan'):
-                  fail(f'expected buffering/error, got {state!r}')
-              print(f'::notice::S4: offline state = {state}')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          ST=""
+          for i in $(seq 1 12); do
+            ST=$(tick_status)
+            echo "S4 offline poll $i: status=$ST"
+            case "$ST" in
+              BUFFERING|ERROR) break ;;
+            esac
+            sleep 2
+          done
+          case "$ST" in
+            BUFFERING|ERROR) echo "::notice::S4: offline state = $ST" ;;
+            *) echo "::error::S4 expected BUFFERING/ERROR after wifi off, got '$ST'"; exit 1 ;;
+          esac
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18-buffering.png
           echo "::notice::shot-18 ok ($(stat -c%s shot-18-buffering.png) bytes)"
           sleep 9
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S4 settled: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              state = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                      state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-              if state not in ('Memuat…', 'Terjadi kesalahan'):
-                  fail(f'expected buffering/error settled, got {state!r}')
-              if state == 'Terjadi kesalahan' and 'id.my.chiroot.tv:id/np_retry' not in x:
-                  fail('error state without retry button')
-              print(f'::notice::S4: settled state = {state}')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          ST2=$(tick_status)
+          echo "S4 settled: status=$ST2"
+          case "$ST2" in
+            BUFFERING|ERROR) echo "::notice::S4: settled state = $ST2" ;;
+            *) echo "::error::S4 expected buffering/error settled, got '$ST2'"; exit 1 ;;
+          esac
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18b-playback-error.png
           echo "::notice::shot-18b ok ($(stat -c%s shot-18b-playback-error.png) bytes)"
 
-          # Reconnect → ENTER retry (auto-focused on error) → recovery
+          # Reconnect → ENTER (retry is auto-focused on fresh error) → recover
           timeout 15 "$ADB_BIN" shell svc wifi enable
           sleep 4
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 5
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S4 recovery: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              state = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  if 'id.my.chiroot.tv:id/np_state' in t.group(0):
-                      state = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-              if state not in ('Diputar', 'Memuat…'):
-                  fail(f'retry did not recover, state={state!r}')
-              print(f'::notice::S4: recovery = {state}')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          ST3=""
+          for i in $(seq 1 12); do
+            ST3=$(tick_status)
+            echo "S4 recovery poll $i: status=$ST3"
+            case "$ST3" in
+              PLAYING) break ;;
+            esac
+            sleep 2
+          done
+          if [ "$ST3" != "PLAYING" ]; then
+            echo "::error::S4 retry did not recover, last status='$ST3'"
+            exit 1
+          fi
+          echo "::notice::S4: recovery = PLAYING"
           echo "::notice::Milestone D playback steps complete"
 
       - name: Push playback diagnostics
