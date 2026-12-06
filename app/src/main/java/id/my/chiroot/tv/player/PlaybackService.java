@@ -56,7 +56,7 @@ public class PlaybackService extends MediaSessionService {
     }
 
     @Override
-    public void onTaskRemoved(android.app.Task rootTask) {
+    public void onTaskRemoved(android.content.Intent rootIntent) {
         // Keep playing only while audio is actually running; otherwise stop
         // so a restarted app never surprises the user with autoplay.
         if (player == null || !player.getPlayWhenReady()

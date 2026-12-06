@@ -163,8 +163,8 @@ public class NowPlayingActivity extends AppCompatActivity {
 
         // D-pad relationships: controls row ↔ seek bar. Queue button focus
         // resolves by geometry; hidden queue panel views are skipped.
-        seek.setNextFocusUp(R.id.np_play);
-        playBtn.setNextFocusDown(R.id.np_seek);
+        seek.setNextFocusUpId(R.id.np_play);
+        playBtn.setNextFocusDownId(R.id.np_seek);
 
         // Deterministic entry focus: play/pause.
         playBtn.requestFocus();

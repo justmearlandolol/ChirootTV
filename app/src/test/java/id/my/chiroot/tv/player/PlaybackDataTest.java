@@ -74,7 +74,7 @@ public class PlaybackDataTest {
         Song s = song("755eac3d/a0dc988d.mp3", "chiroot-shared");
         androidx.media3.common.MediaItem item =
                 MediaItemFactory.fromSong(s, BASE);
-        assertEquals("s1", item.getMediaId());
+        assertEquals("s1", item.mediaId);
         assertEquals(BASE + "/storage/v1/object/public/chiroot-shared/"
                 + "755eac3d/a0dc988d.mp3", item.localConfiguration.uri.toString());
         assertEquals("Telepatia", item.mediaMetadata.title.toString());

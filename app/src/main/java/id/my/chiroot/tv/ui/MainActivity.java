@@ -134,8 +134,8 @@ public class MainActivity extends AppCompatActivity {
         View miniOpen = findViewById(R.id.mini_open);
         miniOpen.setOnClickListener(v -> NowPlayingActivity.open(this));
         // D-pad loop: rail footer ↔ mini-player (explicit, deterministic).
-        miniPlayPause.setNextFocusUp(R.id.nav_profile);
-        miniOpen.setNextFocusUp(R.id.nav_profile);
+        miniPlayPause.setNextFocusUpId(R.id.nav_profile);
+        miniOpen.setNextFocusUpId(R.id.nav_profile);
 
         for (int i = 0; i < navItems.length; i++) {
             final int index = i;

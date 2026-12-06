@@ -70,7 +70,7 @@ public final class MusicPlayerManager {
         @Override
         public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
             if (item != null) {
-                int i = queue.indexOfTrack(item.getMediaId());
+                int i = queue.indexOfTrack(item.mediaId);
                 if (i >= 0) {
                     queue.setIndex(i);
                 }
@@ -385,8 +385,7 @@ public final class MusicPlayerManager {
 
     private String friendlyError(PlaybackException error) {
         int code = error.errorCode;
-        if (code == PlaybackException.ERROR_CODE_IO_TIMEOUT
-                || code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+        if (code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                 || code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 || code == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {
             return appContext.getString(R.string.playback_error_network);
@@ -406,7 +405,7 @@ public final class MusicPlayerManager {
     private void syncIndexFromPlayer(Player player) {
         MediaItem item = player.getCurrentMediaItem();
         if (item != null) {
-            int i = queue.indexOfTrack(item.getMediaId());
+            int i = queue.indexOfTrack(item.mediaId);
             if (i >= 0) {
                 queue.setIndex(i);
             }
