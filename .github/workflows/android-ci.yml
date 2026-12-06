@@ -543,7 +543,7 @@ jobs:
           set -e
           onfail_log() {
             timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
               | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
               | tail -30 | sed 's/^/::error::logcat: /' || true
             timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
@@ -667,7 +667,7 @@ jobs:
           set -e
           onfail_log() {
             timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
               | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
               | tail -30 | sed 's/^/::error::logcat: /' || true
             timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
@@ -837,7 +837,7 @@ jobs:
           set -e
           onfail_log() {
             timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
               | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
               | tail -30 | sed 's/^/::error::logcat: /' || true
             timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
@@ -932,7 +932,7 @@ jobs:
           set -e
           onfail_log() {
             timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
               | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
               | tail -30 | sed 's/^/::error::logcat: /' || true
             timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
@@ -968,23 +968,38 @@ jobs:
               fi
             fi
           }
-          # Offline: wifi off → seek past buffer → buffering/error → recover.
-          # Status comes from PlaybackTick logcat — uiautomator cannot dump
-          # while the position text ticks (still PLAYING from buffer).
+          # Offline: cut network hard (wifi+data+airplane — emulators may
+          # route via ethernet), seek past buffer → buffering/error → recover.
           tick_status() {
             timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
               | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
           }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
           timeout 15 "$ADB_BIN" shell svc wifi disable
-          sleep 1
+          timeout 15 "$ADB_BIN" shell svc data disable || true
+          timeout 15 "$ADB_BIN" shell cmd connectivity airplane-mode enable || true
+          sleep 2
+          PING=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -2 | tr '\n' ' ')
+          echo "S4 ping after cut: $PING"
           for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 21; sleep 0.25; done
           timeout 15 "$ADB_BIN" shell input keyevent 19
           sleep 0.4
+          POSB=$(tick_pos)
           for i in $(seq 1 15); do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.1; done
+          sleep 1
+          POSA=$(tick_pos)
+          echo "S4 seek: pos $POSB -> $POSA"
+          if [ -n "$POSB" ] && [ -n "$POSA" ] && [ "$POSA" -lt $((POSB + 10)) ]; then
+            echo "::error::S4 seek did not jump (pos $POSB -> $POSA) — focus likely wrong"
+            exit 1
+          fi
           ST=""
           for i in $(seq 1 12); do
             ST=$(tick_status)
-            echo "S4 offline poll $i: status=$ST"
+            echo "S4 offline poll $i: status=$ST pos=$(tick_pos)"
             case "$ST" in
               BUFFERING|ERROR) break ;;
             esac
@@ -992,13 +1007,13 @@ jobs:
           done
           case "$ST" in
             BUFFERING|ERROR) echo "::notice::S4: offline state = $ST" ;;
-            *) echo "::error::S4 expected BUFFERING/ERROR after wifi off, got '$ST'"; exit 1 ;;
+            *) echo "::error::S4 expected BUFFERING/ERROR after network cut, got '$ST' (ping: $PING)"; exit 1 ;;
           esac
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18-buffering.png
           echo "::notice::shot-18 ok ($(stat -c%s shot-18-buffering.png) bytes)"
           sleep 9
           ST2=$(tick_status)
-          echo "S4 settled: status=$ST2"
+          echo "S4 settled: status=$ST2 pos=$(tick_pos)"
           case "$ST2" in
             BUFFERING|ERROR) echo "::notice::S4: settled state = $ST2" ;;
             *) echo "::error::S4 expected buffering/error settled, got '$ST2'"; exit 1 ;;
@@ -1006,21 +1021,25 @@ jobs:
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18b-playback-error.png
           echo "::notice::shot-18b ok ($(stat -c%s shot-18b-playback-error.png) bytes)"
 
-          # Reconnect → ENTER (retry is auto-focused on fresh error) → recover
+          # Reconnect → ENTER (retry auto-focused on fresh error) → recover
+          timeout 15 "$ADB_BIN" shell cmd connectivity airplane-mode disable || true
+          timeout 15 "$ADB_BIN" shell svc data enable || true
           timeout 15 "$ADB_BIN" shell svc wifi enable
-          sleep 4
+          sleep 5
+          PING2=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -1)
+          echo "S4 ping after restore: $PING2"
           timeout 15 "$ADB_BIN" shell input keyevent 23
           ST3=""
           for i in $(seq 1 12); do
             ST3=$(tick_status)
-            echo "S4 recovery poll $i: status=$ST3"
+            echo "S4 recovery poll $i: status=$ST3 pos=$(tick_pos)"
             case "$ST3" in
               PLAYING) break ;;
             esac
             sleep 2
           done
           if [ "$ST3" != "PLAYING" ]; then
-            echo "::error::S4 retry did not recover, last status='$ST3'"
+            echo "::error::S4 retry did not recover, last status='$ST3' (ping: $PING2)"
             exit 1
           fi
           echo "::notice::S4: recovery = PLAYING"
@@ -1049,7 +1068,7 @@ jobs:
             timeout 20 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null | head -80
             echo "--- app/media3 logcat ---"
             timeout 30 "$ADB_BIN" logcat -d -t 5000 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayer|MediaSession|MediaController|FATAL|id.my.chiroot.tv' \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayer|MediaSession|MediaController|FATAL|id.my.chiroot.tv' \
               | grep -Ev 'AccessibilityNodeInfoDumper|ProfileInstaller|RuntimeInit' \
               | tail -150
           } > /tmp/pdiag.txt 2>&1
