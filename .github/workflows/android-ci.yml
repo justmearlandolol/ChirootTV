@@ -542,10 +542,13 @@ jobs:
         run: |
           set -e
           onfail_log() {
-            timeout 20 "$ADB_BIN" logcat -d -t 600 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|chiroot.tv' \
-              | grep -v 'Input\|RuntimeInit\|LockProfiling' \
-              | tail -25 | sed 's/^/::error::logcat: /' || true
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
@@ -611,7 +614,7 @@ jobs:
           PY
           timeout 15 "$ADB_BIN" shell input keyevent 23
           echo "::notice::S1: Putar selected"
-          sleep 5
+          sleep 8
           dump_ui
           python3 - <<'PY'
           import re, sys
@@ -635,10 +638,13 @@ jobs:
         run: |
           set -e
           onfail_log() {
-            timeout 20 "$ADB_BIN" logcat -d -t 600 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|chiroot.tv' \
-              | grep -v 'Input\|RuntimeInit\|LockProfiling' \
-              | tail -25 | sed 's/^/::error::logcat: /' || true
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
@@ -791,10 +797,13 @@ jobs:
         run: |
           set -e
           onfail_log() {
-            timeout 20 "$ADB_BIN" logcat -d -t 600 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|chiroot.tv' \
-              | grep -v 'Input\|RuntimeInit\|LockProfiling' \
-              | tail -25 | sed 's/^/::error::logcat: /' || true
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
@@ -892,10 +901,13 @@ jobs:
         run: |
           set -e
           onfail_log() {
-            timeout 20 "$ADB_BIN" logcat -d -t 600 2>/dev/null \
-              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|chiroot.tv' \
-              | grep -v 'Input\|RuntimeInit\|LockProfiling' \
-              | tail -25 | sed 's/^/::error::logcat: /' || true
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {

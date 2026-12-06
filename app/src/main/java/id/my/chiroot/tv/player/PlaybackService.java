@@ -23,9 +23,12 @@ public class PlaybackService extends MediaSessionService {
     private MediaSession mediaSession;
     private ExoPlayer player;
 
+    private static final String TAG = "PlaybackService";
+
     @Override
     public void onCreate() {
         super.onCreate();
+        android.util.Log.d(TAG, "onCreate");
         AudioAttributes attrs = new AudioAttributes.Builder()
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .setUsage(C.USAGE_MEDIA)
@@ -52,6 +55,8 @@ public class PlaybackService extends MediaSessionService {
 
     @Override
     public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
+        android.util.Log.d(TAG, "onGetSession session="
+                + (mediaSession != null));
         return mediaSession;
     }
 
@@ -67,6 +72,7 @@ public class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        android.util.Log.d(TAG, "onDestroy");
         if (mediaSession != null) {
             mediaSession.release();
             mediaSession = null;

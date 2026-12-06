@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -331,6 +332,15 @@ public final class MusicPlayerManager {
             return;
         }
         connecting = true;
+        // Explicitly start the service (creates session promptly; media3
+        // raises its own foreground notification from onStartCommand).
+        try {
+            ContextCompat.startForegroundService(appContext,
+                    new android.content.Intent(appContext,
+                            PlaybackService.class));
+        } catch (Exception e) {
+            Log.w(TAG, "startForegroundService failed", e);
+        }
         SessionToken token = new SessionToken(appContext,
                 new ComponentName(appContext, PlaybackService.class));
         ListenableFuture<MediaController> future =
