@@ -6,8 +6,8 @@ Milestone E (Queue Management) gated on owner approval of this report.**
 | Item | Value |
 |---|---|
 | Branch | `arena/c647bbaa-chiroottv` (unchanged, pushed) |
-| Latest **green** CI run | `47631904776` — *Build & unit test* ✅ / *Emulator screenshots (full playback suite)* ✅ |
-| Debug APK (mvp4) | https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk — **9,356,153 B**, blob `f181c53b8f931e2d0c9e7fd9f15f216602542f88`, build `5f9b015` |
+| Latest green CI run | `47633092746` — *Build & unit test* ✅ / *Emulator screenshots (full playback suite)* ✅ (playback suite first proven green on `47631904776`) |
+| Debug APK (mvp4) | https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk — ≈9.36 MB (CI republishes on every green run; blob at report writing `8ccde48349c371033cf12a037fee233b03215c24`) |
 | Version | `versionCode 4`, `versionName 1.0.0-mvp4` (package unchanged: `id.my.chiroot.tv`) |
 | Media3 | `androidx.media3:media3-exoplayer:1.4.1`, `androidx.media3:media3-session:1.4.1` |
 | GitHub PR | **#1 OPEN** — not merged, not closed; branch intact |
