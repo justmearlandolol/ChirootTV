@@ -135,7 +135,7 @@ public final class MusicPlayerManager {
             playable.add(0, song);
             start = 0;
         }
-        Log.d(TAG, "play(" + song.id() + ") source=" + source.size()
+        Log.d(TAG, "play(" + song.id + ") source=" + source.size()
                 + " playable=" + playable.size() + " start=" + start);
         if (playable.isEmpty()) {
             pendingError = appContext.getString(R.string.playback_error_no_audio);

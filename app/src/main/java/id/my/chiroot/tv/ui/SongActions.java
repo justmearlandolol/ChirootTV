@@ -75,7 +75,7 @@ final class SongActions {
         labels.add(fragment.getString(R.string.action_play));
         actions.add(() -> {
             android.util.Log.d("SongActions",
-                    "Putar clicked id=" + song.id());
+                    "Putar clicked id=" + song.id);
             player.play(song, queueContext);
         });
         labels.add(fragment.getString(R.string.action_play_next));
