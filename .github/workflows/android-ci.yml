@@ -541,7 +541,12 @@ jobs:
         shell: bash
         run: |
           set -e
-          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          onfail_log() {
+            timeout 20 "$ADB_BIN" logcat -d -t 400 2>/dev/null \
+              | grep -E 'MusicPlayer|PlaybackService|ExoPlayer|MediaSession|AndroidRuntime|chiroot' \
+              | tail -20 | sed 's/^/::error::logcat: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
             timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
@@ -555,6 +560,8 @@ jobs:
           sleep 0.6
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.2
+          # Ensure dialog list focus is on the FIRST item "Putar" (not Batal etc.)
+          for i in 1 2 3 4 5; do timeout 10 "$ADB_BIN" shell input keyevent 19; sleep 0.2; done
           dump_ui
           python3 - <<'PY'
           import re, sys
@@ -565,8 +572,16 @@ jobs:
               if not x.strip():
                   fail('empty ui dump after card ENTER')
               if 'Putar' not in x:
-                  fail('action sheet without "Putar" — dump head: ' + x[:350].replace('\n', ' '))
-              print('::notice::S1: sheet open, Putar present')
+                  fail('action sheet without Putar — dump head: ' + x[:350].replace(chr(10), ' '))
+              focused = []
+              for t in re.finditer(r'<node[^>]*>', x):
+                  g = t.group(0)
+                  if 'focused="true"' in g:
+                      mm = re.search(r'text="([^"]*)"', g)
+                      focused.append(mm.group(1) if mm else '')
+              if not focused or focused[0] != 'Putar':
+                  fail(f'dialog focus not on Putar: {focused!r}')
+              print('::notice::S1: sheet open, focus=Putar')
           except SystemExit:
               raise
           except Exception as e:
@@ -597,7 +612,12 @@ jobs:
         shell: bash
         run: |
           set -e
-          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          onfail_log() {
+            timeout 20 "$ADB_BIN" logcat -d -t 400 2>/dev/null \
+              | grep -E 'MusicPlayer|PlaybackService|ExoPlayer|MediaSession|AndroidRuntime|chiroot' \
+              | tail -20 | sed 's/^/::error::logcat: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
             timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
@@ -747,7 +767,12 @@ jobs:
         shell: bash
         run: |
           set -e
-          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          onfail_log() {
+            timeout 20 "$ADB_BIN" logcat -d -t 400 2>/dev/null \
+              | grep -E 'MusicPlayer|PlaybackService|ExoPlayer|MediaSession|AndroidRuntime|chiroot' \
+              | tail -20 | sed 's/^/::error::logcat: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
             timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
@@ -842,7 +867,12 @@ jobs:
         shell: bash
         run: |
           set -e
-          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"' ERR
+          onfail_log() {
+            timeout 20 "$ADB_BIN" logcat -d -t 400 2>/dev/null \
+              | grep -E 'MusicPlayer|PlaybackService|ExoPlayer|MediaSession|AndroidRuntime|chiroot' \
+              | tail -20 | sed 's/^/::error::logcat: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
             timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
