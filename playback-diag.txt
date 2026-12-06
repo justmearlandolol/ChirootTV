@@ -1,38 +1,158 @@
-=== diag 53d46965500e7d85efa76ea035effe2f14d7b137 2026-12-06T15:56:35Z ===
+=== diag 3c1558983816dfd048f6564d2e2a33fdd9243f92 2026-12-06T16:16:31Z ===
 --- focus ---
-  mCurrentFocus=Window{49d4c76 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
-  mFocusedApp=AppWindowToken{8e5c818 token=Token{7259ffb ActivityRecord{e8e2d8a u0 id.my.chiroot.tv/.ui.MainActivity t9}}}
-    mFocusedApp=Token{7259ffb ActivityRecord{e8e2d8a u0 id.my.chiroot.tv/.ui.MainActivity t9}}
+  mCurrentFocus=Window{d0b08bf u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
+  mFocusedApp=AppWindowToken{43669e7 token=Token{3157ba6 ActivityRecord{b68d101 u0 id.my.chiroot.tv/.ui.MainActivity t9}}}
+    mFocusedApp=Token{3157ba6 ActivityRecord{b68d101 u0 id.my.chiroot.tv/.ui.MainActivity t9}}
 --- uiautomator ---
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="1"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="id.my.chiroot.tv:id/action_bar_root" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="id.my.chiroot.tv:id/nav_rail" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][432,1080]"><node index="0" text="" resource-id="id.my.chiroot.tv:id/nav_rail_toggle" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="Buka atau ciutkan menu navigasi" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[316,36][404,124]" /><node index="1" text="" resource-id="id.my.chiroot.tv:id/nav_logo_row" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[28,136][404,240]"><node index="0" text="" resource-id="id.my.chiroot.tv:id/nav_logo_icon" class="android.widget.ImageView" package="id.my.chiroot.tv" content-desc="Chiroot" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[44,136][112,204]" /><node index="1" text="Chiroot" resource-id="id.my.chiroot.tv:id/nav_logo_brand" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[132,144][256,196]" /></node><node index="2" text="Songs" resource-id="id.my.chiroot.tv:id/nav_songs" class="android.widget.TextView" package="id.my.chiroot.
 --- dumperr ---
 --- fiderr ---
 --- fail screenshot ---
-png bytes: 967280
+png bytes: 761591
 --- service records ---
 ACTIVITY MANAGER SERVICES (dumpsys activity services)
-  (nothing)
+  User 0 active services:
+  * ServiceRecord{7cadaa2 u0 id.my.chiroot.tv/.player.PlaybackService}
+    intent={act=androidx.media3.session.MediaSessionService cmp=id.my.chiroot.tv/.player.PlaybackService}
+    packageName=id.my.chiroot.tv
+    processName=id.my.chiroot.tv
+    baseDir=/data/app/id.my.chiroot.tv-NOh_2fGdX-vGzCKp-cAPbw==/base.apk
+    dataDir=/data/user/0/id.my.chiroot.tv
+    app=ProcessRecord{18d5497 7605:id.my.chiroot.tv/u0a146}
+    isForeground=true foregroundId=1001 foregroundNoti=Notification(channel=default_channel_id pri=0 contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 category=transport groupKey=media3_group_key actions=3 vis=PUBLIC)
+    createTime=-1m20s638ms startingBgTimeout=--
+    lastActivity=-37s666ms restartTime=-1m20s637ms createdFromFg=true
+    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=11
+    Bindings:
+    * IntentBindRecord{54a40be CREATE}:
+      intent={act=androidx.media3.session.MediaSessionService cmp=id.my.chiroot.tv/.player.PlaybackService}
+      binder=android.os.BinderProxy@14ba51f
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{e7ef06c ProcessRecord{18d5497 7605:id.my.chiroot.tv/u0a146}}
+        Per-process Connections:
+          ConnectionRecord{1449e6d u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@cbd3684}
+    All Connections:
+      ConnectionRecord{1449e6d u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@cbd3684}
+
+  Connection bindings to services:
+  * ConnectionRecord{1449e6d u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@cbd3684}
+    binding=AppBindRecord{e7ef06c id.my.chiroot.tv/.player.PlaybackService:id.my.chiroot.tv}
+    conn=android.os.BinderProxy@cbd3684 flags=0x1001
 --- app/media3 logcat ---
-12-06 15:55:35.211  1978  3671 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
-12-06 15:55:42.314  1978  3201 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
-12-06 15:55:42.684  3679  3759 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
-12-06 15:55:54.371  1978  6233 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/id.my.chiroot.tv-I90yD0rXs83A51-pMDgg4Q==/base.apk pkg=id.my.chiroot.tv isa=x86_64 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/id.my.chiroot.tv-I90yD0rXs83A51-pMDgg4Q==/oat classLoaderContext=PCL[]
-12-06 15:55:54.373  1827  1827 V installd: DexInv: --- BEGIN '/data/app/id.my.chiroot.tv-I90yD0rXs83A51-pMDgg4Q==/base.apk' ---
-12-06 15:55:54.453  6252  6252 I dex2oat : /apex/com.android.runtime/bin/dex2oat --input-vdex-fd=-1 --output-vdex-fd=10 --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/id.my.chiroot.tv-I90yD0rXs83A51-pMDgg4Q== --class-loader-context=PCL[] --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
-12-06 15:55:57.051  6619  6619 W MediaSessionCompat: Couldn't find a unique registered media button receiver in the given context.
-12-06 15:56:02.677  1827  1827 V installd: DexInv: --- END '/data/app/id.my.chiroot.tv-I90yD0rXs83A51-pMDgg4Q==/base.apk' (success) ---
-12-06 15:56:03.145  1978  6233 I BackgroundDexOptService: Pinning optimized code {id.my.chiroot.tv}
-12-06 15:56:11.255  1978  2080 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity (has extras)} from uid 2000
-12-06 15:56:12.197  3679  3759 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
-12-06 15:56:15.467  1978  3670 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=chiroottv://auth-callback?code=invalid_ci_probe flg=0x10000000 cmp=id.my.chiroot.tv/.ui.AuthCallbackActivity} from uid 2000
-12-06 15:56:15.907  1978  3281 I ActivityTaskManager: START u0 {flg=0x10008000 cmp=id.my.chiroot.tv/.ui.LoginActivity (has extras)} from uid 10146
-12-06 15:56:16.154  1978  3281 W ActivityTaskManager: Duplicate finish request for ActivityRecord{ee92483 u0 id.my.chiroot.tv/.ui.AuthCallbackActivity t6 f}
-12-06 15:56:16.690  1978  2002 I WindowManager: Screen frozen for +737ms due to Window{c1bb6af u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.LoginActivity}
-12-06 15:56:19.765  1978  2265 I ActivityManager: Force stopping id.my.chiroot.tv appid=10146 user=0: from pid 7358
-12-06 15:56:19.766  1978  2265 I ActivityManager: Killing 3679:id.my.chiroot.tv/u0a146 (adj 0): stop id.my.chiroot.tv
-12-06 15:56:19.766  1978  2265 W ActivityTaskManager: Force removing ActivityRecord{3b4fdad u0 id.my.chiroot.tv/.ui.LoginActivity t6 f}: app died, no saved state
-12-06 15:56:21.034  1978  3201 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
-12-06 15:56:21.387  1978  2008 I ActivityManager: Start proc 7372:id.my.chiroot.tv/u0a146 for activity {id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
-12-06 15:56:21.660  7372  7372 W RenderThread: type=1400 audit(0.0:107): avc: denied { write } for name="property_service" dev="tmpfs" ino=7835 scontext=u:r:untrusted_app:s0:c146,c256,c512,c768 tcontext=u:object_r:property_socket:s0 tclass=sock_file permissive=0 app=id.my.chiroot.tv
-12-06 15:56:22.751  1978  2006 I ActivityTaskManager: Displayed id.my.chiroot.tv/.ui.MainActivity: +1s697ms
-12-06 15:56:22.759  1978  2002 I WindowManager: Screen frozen for +1s709ms due to Window{49d4c76 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
+12-06 16:14:13.652  6699  6699 W MediaSessionCompat: Couldn't find a unique registered media button receiver in the given context.
+12-06 16:14:13.816  1986  6753 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/id.my.chiroot.tv-NOh_2fGdX-vGzCKp-cAPbw==/base.apk pkg=id.my.chiroot.tv isa=x86_64 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/id.my.chiroot.tv-NOh_2fGdX-vGzCKp-cAPbw==/oat classLoaderContext=PCL[]
+12-06 16:14:13.826  1812  1812 V installd: DexInv: --- BEGIN '/data/app/id.my.chiroot.tv-NOh_2fGdX-vGzCKp-cAPbw==/base.apk' ---
+12-06 16:14:13.957  6801  6801 I dex2oat : /apex/com.android.runtime/bin/dex2oat --input-vdex-fd=-1 --output-vdex-fd=10 --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/id.my.chiroot.tv-NOh_2fGdX-vGzCKp-cAPbw== --class-loader-context=PCL[] --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
+12-06 16:14:18.904  1812  1812 V installd: DexInv: --- END '/data/app/id.my.chiroot.tv-NOh_2fGdX-vGzCKp-cAPbw==/base.apk' (success) ---
+12-06 16:14:19.515  1986  6753 I BackgroundDexOptService: Pinning optimized code {id.my.chiroot.tv}
+12-06 16:14:27.527  1986  3362 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity (has extras)} from uid 2000
+12-06 16:14:28.014  3579  3667 I chatty  : uid=10146(id.my.chiroot.tv) identical 2 lines
+12-06 16:14:31.724  1986  3359 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=chiroottv://auth-callback?code=invalid_ci_probe flg=0x10000000 cmp=id.my.chiroot.tv/.ui.AuthCallbackActivity} from uid 2000
+12-06 16:14:32.361  1986  2003 I ActivityTaskManager: START u0 {flg=0x10008000 cmp=id.my.chiroot.tv/.ui.LoginActivity (has extras)} from uid 10146
+12-06 16:14:32.510  1986  2003 W ActivityTaskManager: Duplicate finish request for ActivityRecord{704d889 u0 id.my.chiroot.tv/.ui.AuthCallbackActivity t6 f}
+12-06 16:14:36.003  1986  3362 I ActivityManager: Force stopping id.my.chiroot.tv appid=10146 user=0: from pid 7591
+12-06 16:14:36.003  1986  3362 I ActivityManager: Killing 3579:id.my.chiroot.tv/u0a146 (adj 0): stop id.my.chiroot.tv
+12-06 16:14:36.004  1986  3362 W ActivityTaskManager: Force removing ActivityRecord{4e844c0 u0 id.my.chiroot.tv/.ui.LoginActivity t6 f}: app died, no saved state
+12-06 16:14:37.297  1986  2829 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
+12-06 16:14:37.428  1986  2016 I ActivityManager: Start proc 7605:id.my.chiroot.tv/u0a146 for activity {id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
+12-06 16:14:37.730  7605  7605 W RenderThread: type=1400 audit(0.0:107): avc: denied { write } for name="property_service" dev="tmpfs" ino=7928 scontext=u:r:untrusted_app:s0:c146,c256,c512,c768 tcontext=u:object_r:property_socket:s0 tclass=sock_file permissive=0 app=id.my.chiroot.tv
+12-06 16:14:39.303  1986  2014 I ActivityTaskManager: Displayed id.my.chiroot.tv/.ui.MainActivity: +1s995ms
+12-06 16:14:39.341  1986  2009 I WindowManager: Screen frozen for +1s829ms due to Window{d0b08bf u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
+12-06 16:14:54.415  7605  7629 I chatty  : uid=10146(id.my.chiroot.tv) RenderThread identical 1 line
+12-06 16:14:56.855  1986  2268 E InputDispatcher: Window handle Window{7a5626f u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity} has no registered input channel
+12-06 16:15:10.589  7605  7605 D MusicPlayerManager: play(cb2d7298-60ac-4e5f-acb6-12fc72dc9273) source=24 playable=24 start=11
+12-06 16:15:10.598  7605  7605 I MediaController: Init e1658aa [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 16:15:10.603  7605  7605 D MusicPlayerManager: runWhenReady deferred (connecting=true)
+12-06 16:15:10.604  7605  7605 D PlaybackService: onCreate
+12-06 16:15:10.605  7605  7605 I ExoPlayerImpl: Init bd95576 [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 16:15:10.624  7605  7605 I MediaSessionImpl: Init 5fd5302 [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 16:15:10.637  7605  7605 D PlaybackService: onGetSession session=true
+12-06 16:15:10.638  7605  7605 I MediaController: Init 6719d4e [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 16:15:10.641  7605  7605 D MusicPlayerManager: MediaController connected (pending=true)
+12-06 16:15:10.669  1986  3362 I MediaFocusControl: requestAudioFocus() from uid/pid 10146/7605 clientId=android.media.AudioManager@626f51fandroidx.media3.exoplayer.AudioFocusManager$AudioFocusListener@240006c callingPack=id.my.chiroot.tv req=1 flags=0x0 sdk=34
+12-06 16:15:11.190  7605  7605 D PlaybackTick: pos=0 status=BUFFERING qsize=24 title=Foto kta blur
+12-06 16:15:12.191  7605  7605 D PlaybackTick: pos=0 status=BUFFERING qsize=24 title=Foto kta blur
+12-06 16:15:13.193  7605  7605 D PlaybackTick: pos=0 status=BUFFERING qsize=24 title=Foto kta blur
+12-06 16:15:13.444  1986  1986 D MediaSessionService: Media button session is changed to id.my.chiroot.tv/androidx.media3.session.id. (userId=0)
+12-06 16:15:14.193  7605  7605 D PlaybackTick: pos=0 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:15.194  7605  7605 D PlaybackTick: pos=1 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:16.195  7605  7605 D PlaybackTick: pos=2 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:17.195  7605  7605 D PlaybackTick: pos=3 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:18.198  7605  7605 D PlaybackTick: pos=4 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:19.200  7605  7605 D PlaybackTick: pos=5 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:20.201  7605  7605 D PlaybackTick: pos=6 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:21.202  7605  7605 D PlaybackTick: pos=7 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:22.203  7605  7605 D PlaybackTick: pos=8 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:23.205  7605  7605 D PlaybackTick: pos=9 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:24.207  7605  7605 D PlaybackTick: pos=10 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:25.208  7605  7605 D PlaybackTick: pos=11 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:26.208  7605  7605 D PlaybackTick: pos=12 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:27.208  7605  7605 D PlaybackTick: pos=13 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:28.210  7605  7605 D PlaybackTick: pos=14 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:29.211  7605  7605 D PlaybackTick: pos=15 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:30.213  7605  7605 D PlaybackTick: pos=16 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:31.214  7605  7605 D PlaybackTick: pos=17 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:32.215  7605  7605 D PlaybackTick: pos=18 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:33.217  7605  7605 D PlaybackTick: pos=19 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:34.218  7605  7605 D PlaybackTick: pos=20 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:35.220  7605  7605 D PlaybackTick: pos=21 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:36.221  7605  7605 D PlaybackTick: pos=22 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:37.223  7605  7605 D PlaybackTick: pos=23 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:38.224  7605  7605 D PlaybackTick: pos=24 status=PLAYING qsize=24 title=Foto kta blur
+12-06 16:15:38.478  1986  2415 E InputDispatcher: Window handle Window{547513 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity} has no registered input channel
+12-06 16:15:39.225  7605  7605 D PlaybackTick: pos=25 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:40.228  7605  7605 D PlaybackTick: pos=26 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:41.229  7605  7605 D PlaybackTick: pos=27 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:42.234  7605  7605 D PlaybackTick: pos=28 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:43.288  7605  7605 D PlaybackTick: pos=29 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:44.288  7605  7605 D PlaybackTick: pos=30 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:45.288  7605  7605 D PlaybackTick: pos=31 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:46.289  7605  7605 D PlaybackTick: pos=32 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:47.289  7605  7605 D PlaybackTick: pos=33 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:48.290  7605  7605 D PlaybackTick: pos=34 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:48.960  7605  7629 I chatty  : uid=10146(id.my.chiroot.tv) RenderThread identical 1 line
+12-06 16:15:49.292  7605  7605 D PlaybackTick: pos=35 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:50.294  7605  7605 D PlaybackTick: pos=36 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:51.294  7605  7605 D PlaybackTick: pos=37 status=PLAYING qsize=25 title=Foto kta blur
+12-06 16:15:51.408  7605  7605 D SongActions: Putar clicked id=55b8a258-9902-4165-aa6c-68f75903c0eb
+12-06 16:15:51.408  7605  7605 D MusicPlayerManager: play(55b8a258-9902-4165-aa6c-68f75903c0eb) source=24 playable=24 start=15
+12-06 16:15:51.431  1986  2951 E InputDispatcher: Window handle Window{25fef71 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity} has no registered input channel
+12-06 16:15:52.296  7605  7605 D PlaybackTick: pos=0 status=BUFFERING qsize=24 title=Racing into the Night
+12-06 16:15:53.325  7605  7605 D PlaybackTick: pos=0 status=BUFFERING qsize=24 title=Racing into the Night
+12-06 16:15:54.326  7605  7605 D PlaybackTick: pos=0 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:15:55.328  7605  7605 D PlaybackTick: pos=1 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:15:56.329  7605  7605 D PlaybackTick: pos=2 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:15:57.331  7605  7605 D PlaybackTick: pos=3 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:15:58.332  7605  7605 D PlaybackTick: pos=4 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:15:59.333  7605  7605 D PlaybackTick: pos=5 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:00.336  7605  7605 D PlaybackTick: pos=6 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:01.338  7605  7605 D PlaybackTick: pos=7 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:02.340  7605  7605 D PlaybackTick: pos=8 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:03.341  7605  7605 D PlaybackTick: pos=9 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:04.342  7605  7605 D PlaybackTick: pos=10 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:05.343  7605  7605 D PlaybackTick: pos=11 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:06.344  7605  7605 D PlaybackTick: pos=12 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:07.345  7605  7605 D PlaybackTick: pos=13 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:08.346  7605  7605 D PlaybackTick: pos=14 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:09.347  7605  7605 D PlaybackTick: pos=15 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:10.348  7605  7605 D PlaybackTick: pos=16 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:11.350  7605  7605 D PlaybackTick: pos=17 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:12.351  7605  7605 D PlaybackTick: pos=18 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:13.352  7605  7605 D PlaybackTick: pos=19 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:14.354  7605  7605 D PlaybackTick: pos=20 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:15.355  7605  7605 D PlaybackTick: pos=21 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:16.356  7605  7605 D PlaybackTick: pos=22 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:17.358  7605  7605 D PlaybackTick: pos=23 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:18.360  7605  7605 D PlaybackTick: pos=24 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:19.361  7605  7605 D PlaybackTick: pos=25 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:20.363  7605  7605 D PlaybackTick: pos=26 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:21.365  7605  7605 D PlaybackTick: pos=27 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:22.366  7605  7605 D PlaybackTick: pos=28 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:23.367  7605  7605 D PlaybackTick: pos=29 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:24.369  7605  7605 D PlaybackTick: pos=30 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:25.370  7605  7605 D PlaybackTick: pos=31 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:26.371  7605  7605 D PlaybackTick: pos=32 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:27.372  7605  7605 D PlaybackTick: pos=33 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:28.374  7605  7605 D PlaybackTick: pos=34 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:29.375  7605  7605 D PlaybackTick: pos=35 status=PLAYING qsize=24 title=Racing into the Night
+12-06 16:16:30.377  7605  7605 D PlaybackTick: pos=36 status=PLAYING qsize=24 title=Racing into the Night
