@@ -11,7 +11,7 @@
         android:id="@+id/nav_rail"
         android:layout_width="216dp"
         android:layout_height="match_parent"
-        background="@color/surface"
+        android:background="@color/surface"
         android:orientation="vertical"
         android:paddingStart="14dp"
         android:paddingTop="18dp"
