@@ -51,6 +51,39 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      # APK inspection — do not trust Gradle alone: verify the FINAL merged
+      # manifest in the built APK registers package + launchable activity.
+      - name: Inspect APK launcher registration (aapt2)
+        if: success()
+        shell: bash
+        run: |
+          set -e
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT2=$(find "$SDK/build-tools" -name aapt2 -type f 2>/dev/null | sort -V | tail -1)
+          if [ -z "$AAPT2" ]; then
+            AAPT2=$(find "$SDK" -name aapt2 -type f 2>/dev/null | sort -V | tail -1)
+          fi
+          test -n "$AAPT2"
+          echo "::notice::aapt2=$AAPT2"
+          BAD=$("$AAPT2" dump badging "$APK")
+          echo "$BAD" | grep "^package:" | while IFS= read -r l; do echo "::notice::badging: $l"; done
+          echo "$BAD" | grep "launchable-activity" | while IFS= read -r l; do echo "::notice::badging: $l"; done
+          echo "$BAD" | grep -q "package: name='id.my.chiroot.tv'"
+          echo "$BAD" | grep -q "launchable-activity: name='id.my.chiroot.tv.ui.SplashActivity'"
+          echo "::notice::ASSERT OK: package id.my.chiroot.tv + launchable SplashActivity"
+          "$AAPT2" dump xmltree "$APK" AndroidManifest.xml > /tmp/mtree.txt
+          grep -c "android.intent.category.LEANBACK_LAUNCHER" /tmp/mtree.txt > /tmp/lb.count || true
+          grep -c "android.intent.category.LAUNCHER\"" /tmp/mtree.txt > /tmp/l.count || true
+          LB=$(cat /tmp/lb.count); LA=$(cat /tmp/l.count)
+          echo "::notice::manifest categories: LEANBACK_LAUNCHER=$LB LAUNCHER=$LA"
+          test "$LB" -ge 1
+          test "$LA" -ge 1
+          grep -E "SplashActivity|intent.category" /tmp/mtree.txt | head -20 \
+            | while IFS= read -r l; do echo "::notice::mtree: $l"; done
+          echo "::notice::APK inspection PASSED"
+
       - name: Upload unit test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -295,7 +328,27 @@ jobs:
           fi
           echo "::notice::APK terinstall"
           # Splash (session restore in progress)
-          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.SplashActivity
+          # Launcher-resolution evidence for the physical-TV "Open disabled"
+          # bug: both categories must resolve to SplashActivity…
+          RES_L=$(timeout 15 "$ADB_BIN" shell cmd package resolve-activity --brief \
+            -c android.intent.category.LAUNCHER id.my.chiroot.tv | tr -d '\r' | tail -1)
+          RES_B=$(timeout 15 "$ADB_BIN" shell cmd package resolve-activity --brief \
+            -c android.intent.category.LEANBACK_LAUNCHER id.my.chiroot.tv | tr -d '\r' | tail -1)
+          echo "::notice::resolve LAUNCHER -> $RES_L"
+          echo "::notice::resolve LEANBACK -> $RES_B"
+          case "$RES_L" in
+            *SplashActivity*) ;;
+            *) echo "::error::LAUNCHER does not resolve to SplashActivity"; exit 1 ;;
+          esac
+          case "$RES_B" in
+            *SplashActivity*) ;;
+            *) echo "::error::LEANBACK does not resolve to SplashActivity"; exit 1 ;;
+          esac
+          # …and launch the way launchers do (monkey + LAUNCHER category),
+          # not an explicit am start, so shot-1 proves the real launch path.
+          timeout 30 "$ADB_BIN" shell monkey -p id.my.chiroot.tv \
+            -c android.intent.category.LAUNCHER 1
+          echo "::notice::monkey LAUNCHER launch issued"
           # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh) — splash
           # hanya route setelah frame pertama + grace400ms, jadi aman sampai6s.
           shown=0

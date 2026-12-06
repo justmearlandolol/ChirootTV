@@ -11,8 +11,8 @@ android {
         applicationId "id.my.chiroot.tv"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0-mvp1"
+    versionCode 2
+    versionName "1.0.0-mvp2"
 
         // Public/publishable Supabase config — extracted from the live Chiroot
         // website source (js/welcome.js, Main.html). This is the CLIENT-SIDE
