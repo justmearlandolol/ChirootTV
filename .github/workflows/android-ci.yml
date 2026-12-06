@@ -472,14 +472,19 @@ jobs:
             | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done || true
           ls -la shot-*.png
 
-          # --- shot-14: collapsible sidebar (D-pad: UP → toggle at rail top,
-          # ENTER → collapse; assert collapsed width + icons-only, shoot,
-          # then expand back) ---
-          timeout 15 "$ADB_BIN" shell dumpsys window displays 2>/dev/null \
+          # --- shot-14: collapsible sidebar. shot-12 leaves the app on the
+          # login screen (invalid-code callback) → force-stop + fresh Main
+          # (deterministic onCreate focus), then D-pad: UP → toggle (explicit
+          # nextFocusUp), ENTER → collapse; assert + shoot + expand back. ---
+          timeout 15 "$ADB_BIN" shell am force-stop id.my.chiroot.tv
+          sleep 1
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 3
+          timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null \
             | grep -m2 mCurrentFocus | while IFS= read -r l; do echo "::notice::focus-before: $l"; done || true
           timeout 15 "$ADB_BIN" shell input keyevent 19
           sleep 0.5
-          timeout 15 "$ADB_BIN" shell dumpsys window displays 2>/dev/null \
+          timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null \
             | grep -m2 mCurrentFocus | while IFS= read -r l; do echo "::notice::focus-after-up: $l"; done || true
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 2
@@ -512,11 +517,13 @@ jobs:
                   rail = tag
               if 'id.my.chiroot.tv:id/nav_songs' in tag:
                   songs = tag
+          if rail is None:
+              print('::notice::dump-head: ' + x[:400].replace('\n', ' '))
           assert rail, 'nav_rail node missing from dump'
           b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', rail)
           assert b, 'nav_rail bounds missing'
           w = int(b.group(3)) - int(b.group(1))
-          print(f'collapsed rail width = {w}px')
+          print(f'::notice::rail width after ENTER = {w}px (expanded 432, collapsed 144)')
           assert w < 220, f'rail did not collapse (width={w}px, expanded is 432px)'
           if songs is not None:
               t = re.search(r'text="([^"]*)"', songs)

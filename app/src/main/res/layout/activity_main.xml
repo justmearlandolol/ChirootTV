@@ -30,6 +30,7 @@
             android:drawableTint="@color/text_primary"
             android:focusable="true"
             android:gravity="center_vertical"
+            android:nextFocusDown="@id/nav_songs"
             android:padding="10dp" />
 
         <!-- Logo -->
@@ -73,6 +74,7 @@
             android:focusable="true"
             android:gravity="center_vertical"
             android:nextFocusRight="@id/songs_search_btn"
+            android:nextFocusUp="@id/nav_rail_toggle"
             android:padding="12dp"
             android:text="@string/nav_songs"
             android:textColor="@color/text_primary"
@@ -88,6 +90,7 @@
             android:drawableTint="@color/text_primary"
             android:focusable="true"
             android:gravity="center_vertical"
+            android:nextFocusUp="@id/nav_rail_toggle"
             android:padding="12dp"
             android:text="@string/nav_my_songs"
             android:textColor="@color/text_primary"
@@ -103,6 +106,7 @@
             android:drawableTint="@color/text_primary"
             android:focusable="true"
             android:gravity="center_vertical"
+            android:nextFocusUp="@id/nav_rail_toggle"
             android:padding="12dp"
             android:text="@string/nav_discover"
             android:textColor="@color/text_primary"
@@ -118,6 +122,7 @@
             android:drawableTint="@color/text_primary"
             android:focusable="true"
             android:gravity="center_vertical"
+            android:nextFocusUp="@id/nav_rail_toggle"
             android:padding="12dp"
             android:text="@string/nav_playlists"
             android:textColor="@color/text_primary"
@@ -133,6 +138,7 @@
             android:drawableTint="@color/text_primary"
             android:focusable="true"
             android:gravity="center_vertical"
+            android:nextFocusUp="@id/nav_rail_toggle"
             android:padding="12dp"
             android:text="@string/nav_settings"
             android:textColor="@color/text_primary"
