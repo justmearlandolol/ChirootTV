@@ -14,6 +14,7 @@ import java.util.Locale;
 
 import id.my.chiroot.tv.R;
 import id.my.chiroot.tv.data.Playlist;
+import id.my.chiroot.tv.data.Song;
 
 /** Track rows inside playlist detail. Focusable. */
 public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
@@ -36,6 +37,17 @@ public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
             items.addAll(tracks);
         }
         notifyDataSetChanged();
+    }
+
+    /** Underlying songs in display order (player queue context). */
+    public List<Song> songs() {
+        List<Song> out = new ArrayList<>();
+        for (Playlist.Item item : items) {
+            if (item != null && item.song != null) {
+                out.add(item.song);
+            }
+        }
+        return out;
     }
 
     @Override

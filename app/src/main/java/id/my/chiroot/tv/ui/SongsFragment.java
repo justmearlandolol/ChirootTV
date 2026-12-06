@@ -146,7 +146,8 @@ public class SongsFragment extends Fragment {
     }
 
     private void onSongClick(Song song) {
-        SongActions.show(this, song, null, null, null);
+        SongActions.show(this, song, null, null, null,
+                adapter == null ? null : adapter.songs());
     }
 
     private void openSearch() {

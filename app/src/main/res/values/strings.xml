@@ -156,4 +156,35 @@
     <string name="uploads_sub">Lagu yang kamu unggah</string>
     <string name="liked_empty">Belum ada lagu yang disukai.</string>
     <string name="uploads_empty">Belum ada lagu yang diunggah.</string>
+
+    <!-- Milestone D — playback -->
+    <string name="action_play">Putar</string>
+    <string name="action_play_next">Putar berikutnya</string>
+    <string name="action_add_queue">Tambah ke antrean</string>
+    <string name="playback_idle">Belum ada lagu yang diputar.</string>
+    <string name="playback_error_no_audio">Lagu ini tidak punya file audio.</string>
+    <string name="playback_error_network">Koneksi terputus — periksa jaringan TV, lalu coba lagi.</string>
+    <string name="playback_error_player">Pemutar tidak bisa memulai audio.</string>
+    <string name="playback_error_generic">Gagal memutar lagu ini.</string>
+    <string name="playback_error_access">Lagu tidak bisa diakses.</string>
+    <string name="playback_error_init">Pemutar gagal diinisialisasi.</string>
+    <string name="np_state_playing">Diputar</string>
+    <string name="np_state_paused">Dijeda</string>
+    <string name="np_state_buffering">Memuat…</string>
+    <string name="np_state_ended">Selesai</string>
+    <string name="np_state_error">Terjadi kesalahan</string>
+    <string name="np_title">Sedang Diputar</string>
+    <string name="np_queue">Antrean</string>
+    <string name="np_queue_empty">Antrean kosong.</string>
+    <string name="np_queue_count">Antrean %1$d/%2$d</string>
+    <string name="np_shuffle">Acak</string>
+    <string name="np_repeat">Ulang</string>
+    <string name="np_close_queue">Tutup antrean</string>
+    <string name="np_play_pause">Putar atau jeda</string>
+    <string name="np_prev">Sebelumnya</string>
+    <string name="np_next">Berikutnya</string>
+    <string name="np_seek">Geser posisi</string>
+    <string name="np_error_retry">Coba Lagi</string>
+    <string name="mini_open">Buka layar Sedang Diputar</string>
+    <string name="mini_play_pause">Putar atau jeda</string>
 </resources>

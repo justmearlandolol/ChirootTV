@@ -66,7 +66,8 @@ public class PlaylistDetailFragment extends Fragment {
 
         adapter = new TrackAdapter((item, position) -> {
             if (item != null && item.song != null) {
-                SongActions.show(this, item.song, item, current, this::load);
+                SongActions.show(this, item.song, item, current, this::load,
+                        adapter == null ? null : adapter.songs());
             }
         });
         RecyclerView tracks = view.findViewById(R.id.pl_detail_tracks);

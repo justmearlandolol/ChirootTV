@@ -15,6 +15,7 @@ import id.my.chiroot.tv.auth.Session;
 import id.my.chiroot.tv.data.ChirootApi;
 import id.my.chiroot.tv.data.Playlist;
 import id.my.chiroot.tv.data.Song;
+import id.my.chiroot.tv.player.MusicPlayerManager;
 
 /**
  * Song action sheet (website parity, D-pad friendly):
@@ -28,33 +29,24 @@ final class SongActions {
     }
 
     /**
-     * @param song       target song
-     * @param item       playlist item when opened from a playlist detail, else null
-     * @param playlist   playlist context when opened from a playlist detail, else null
-     * @param onChanged  refresh hook after a mutation (may be null)
+     * @param song         target song
+     * @param item         playlist item when opened from a playlist detail, else null
+     * @param playlist     playlist context when opened from a playlist detail, else null
+     * @param onChanged    refresh hook after a mutation (may be null)
+     * @param queueContext visible song list that becomes the player queue (nullable)
      */
     static void show(Fragment fragment, Song song,
                      final Playlist.Item item, final Playlist playlist,
-                     final Runnable onChanged) {
+                     final Runnable onChanged, final List<Song> queueContext) {
         if (song == null) {
             return;
         }
         Session session = AuthManager.get(fragment.requireContext()).current();
         if (session == null) {
-            new AlertDialog.Builder(fragment.requireContext())
-                    .setTitle(song.title)
-                    .setItems(new String[]{
-                            fragment.getString(R.string.action_sign_in),
-                            fragment.getString(R.string.action_cancel),
-                    }, (d, which) -> {
-                        if (which == 0) {
-                            MainActivity host = host(fragment);
-                            if (host != null) {
-                                host.goLogin();
-                            }
-                        }
-                    })
-                    .show();
+            // Guests can still play the public catalog (real Media3 playback);
+            // account actions stay behind the sign-in entry.
+            build(fragment, song, item, playlist, onChanged,
+                    null, false, queueContext);
             return;
         }
         // Resolve like state first so the toggle label is correct.
@@ -64,16 +56,46 @@ final class SongActions {
                         return;
                     }
                     build(fragment, song, item, playlist, onChanged,
-                            session, ids != null && ids.contains(song.id));
+                            session, ids != null && ids.contains(song.id),
+                            queueContext);
                 });
     }
 
     private static void build(final Fragment fragment, final Song song,
                               final Playlist.Item item, final Playlist playlist,
                               final Runnable onChanged,
-                              final Session session, final boolean liked) {
+                              final Session session, final boolean liked,
+                              final List<Song> queueContext) {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
+
+        // --- Milestone D: real playback controls (work for guests too) ---
+        MusicPlayerManager player =
+                MusicPlayerManager.get(fragment.requireContext());
+        labels.add(fragment.getString(R.string.action_play));
+        actions.add(() -> player.play(song, queueContext));
+        labels.add(fragment.getString(R.string.action_play_next));
+        actions.add(() -> player.playNext(song));
+        labels.add(fragment.getString(R.string.action_add_queue));
+        actions.add(() -> player.addToQueue(song));
+
+        if (session == null) {
+            labels.add(fragment.getString(R.string.action_sign_in));
+            actions.add(() -> {
+                MainActivity host = host(fragment);
+                if (host != null) {
+                    host.goLogin();
+                }
+            });
+            labels.add(fragment.getString(R.string.action_cancel));
+            actions.add(() -> { });
+            new AlertDialog.Builder(fragment.requireContext())
+                    .setTitle(song.title)
+                    .setItems(labels.toArray(new String[0]),
+                            (d, which) -> actions.get(which).run())
+                    .show();
+            return;
+        }
 
         labels.add(liked
                 ? fragment.getString(R.string.action_like_remove)

@@ -81,6 +81,27 @@ public final class Song {
         return supabaseBaseUrl + "/storage/v1/object/public/" + bucket + "/" + clean;
     }
 
+    /**
+     * Audio URL resolution — website {@code songAudioUrl()} parity:
+     * direct http(s) URLs pass through; storage paths resolve against the
+     * song's bucket ({@code chiroot-crate} or {@code chiroot-shared}) via
+     * Supabase's public object endpoint (same pattern as {@link #coverUrl}).
+     * Returns null when the song has no playable audio path.
+     */
+    public String audioUrl(String supabaseBaseUrl) {
+        String path = audioPath == null ? "" : audioPath;
+        if (path.isEmpty()) {
+            return null;
+        }
+        if (path.startsWith("http://") || path.startsWith("https://")) {
+            return path;
+        }
+        String bucket = "chiroot-crate".equals(sourceBucket)
+                ? "chiroot-crate" : "chiroot-shared";
+        String clean = path.replaceFirst("^/+", "");
+        return supabaseBaseUrl + "/storage/v1/object/public/" + bucket + "/" + clean;
+    }
+
     /** {@code mm:ss} (website player shows the same shape). */
     public String durationLabel() {
         int total = (int) Math.round(durationSeconds);

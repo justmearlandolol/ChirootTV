@@ -72,8 +72,7 @@ public class SettingsFragment extends Fragment {
                 Toast.makeText(requireContext(), R.string.settings_appearance_value,
                         Toast.LENGTH_SHORT).show());
         view.findViewById(R.id.settings_row_playback).setOnClickListener(v ->
-                Toast.makeText(requireContext(), R.string.settings_playback_pending,
-                        Toast.LENGTH_LONG).show());
+                NowPlayingActivity.open(requireContext()));
 
         TextView aboutDetail = view.findViewById(R.id.settings_about_detail);
         view.findViewById(R.id.settings_row_about).setOnClickListener(v -> {

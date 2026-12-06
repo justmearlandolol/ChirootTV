@@ -57,14 +57,14 @@ public class DiscoverFragment extends Fragment {
         row.setAdapter(adapter);
 
         view.findViewById(R.id.discover_hero).setOnClickListener(v ->
-                Toast.makeText(requireContext(), R.string.playback_coming_soon,
-                        Toast.LENGTH_SHORT).show());
+                NowPlayingActivity.open(requireContext()));
 
         load();
     }
 
     private void onSongClick(Song song) {
-        SongActions.show(this, song, null, null, null);
+        SongActions.show(this, song, null, null, null,
+                adapter == null ? null : adapter.songs());
     }
 
     private String bearer() {

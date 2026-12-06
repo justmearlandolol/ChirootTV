@@ -22,6 +22,8 @@ import id.my.chiroot.tv.auth.AuthManager;
 import id.my.chiroot.tv.auth.Session;
 import id.my.chiroot.tv.data.ChirootApi;
 import id.my.chiroot.tv.data.ProfileInfo;
+import id.my.chiroot.tv.player.MusicPlayerManager;
+import id.my.chiroot.tv.player.PlaybackState;
 import id.my.chiroot.tv.util.CoverLoader;
 
 /**
@@ -58,6 +60,24 @@ public class MainActivity extends AppCompatActivity {
     private String[] navLabels;
     /** Remembered for the whole app session (static survives navigation). */
     private static boolean railExpanded = true;
+
+    // --- Mini-player (Milestone D) ---------------------------------------
+    private View miniPlayer;
+    private ImageView miniArt;
+    private TextView miniTitle;
+    private TextView miniArtist;
+    private android.widget.SeekBar miniProgress;
+    private android.widget.ImageButton miniPlayPause;
+    private final android.os.Handler miniTick = new android.os.Handler(
+            android.os.Looper.getMainLooper());
+    private final MusicPlayerManager.Listener miniListener = this::renderMini;
+    private final Runnable miniTicker = new Runnable() {
+        @Override
+        public void run() {
+            renderMini(MusicPlayerManager.get(MainActivity.this).getState());
+            miniTick.postDelayed(this, 1000);
+        }
+    };
 
     private int current = -1;
     private boolean showingDetail;
@@ -102,6 +122,21 @@ public class MainActivity extends AppCompatActivity {
         // flows all start from Songs; the toggle sits above it).
         navRail.post(() -> navItems[0].requestFocus());
 
+        // Mini-player (persistent, bottom of the content column).
+        miniPlayer = findViewById(R.id.mini_player);
+        miniArt = findViewById(R.id.mini_art);
+        miniTitle = findViewById(R.id.mini_title);
+        miniArtist = findViewById(R.id.mini_artist);
+        miniProgress = findViewById(R.id.mini_progress);
+        miniPlayPause = findViewById(R.id.mini_play_pause);
+        miniPlayPause.setOnClickListener(v ->
+                MusicPlayerManager.get(this).togglePlayPause());
+        View miniOpen = findViewById(R.id.mini_open);
+        miniOpen.setOnClickListener(v -> NowPlayingActivity.open(this));
+        // D-pad loop: rail footer ↔ mini-player (explicit, deterministic).
+        miniPlayPause.setNextFocusUp(R.id.nav_profile);
+        miniOpen.setNextFocusUp(R.id.nav_profile);
+
         for (int i = 0; i < navItems.length; i++) {
             final int index = i;
             navItems[i].setOnClickListener(v -> select(index));
@@ -145,6 +180,47 @@ public class MainActivity extends AppCompatActivity {
      * profiles.display_name → auth user_metadata → "Chiroot User" fallback.
      * A full Gmail address is NEVER the primary profile name.
      */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        MusicPlayerManager.get(this).addListener(miniListener);
+        miniTick.post(miniTicker);
+    }
+
+    @Override
+    protected void onStop() {
+        MusicPlayerManager.get(this).removeListener(miniListener);
+        miniTick.removeCallbacks(miniTicker);
+        super.onStop();
+    }
+
+    /** Renders the real player state into the mini-player (GONE when idle). */
+    private void renderMini(PlaybackState s) {
+        if (miniPlayer == null) {
+            return;
+        }
+        if (s == null || !s.isActive()) {
+            miniPlayer.setVisibility(View.GONE);
+            return;
+        }
+        miniPlayer.setVisibility(View.VISIBLE);
+        miniTitle.setText(s.title);
+        miniArtist.setText(s.artist == null ? "" : s.artist);
+        if (s.artworkUrl != null && !s.artworkUrl.isEmpty()) {
+            CoverLoader.load(s.artworkUrl, miniArt);
+        } else {
+            miniArt.setImageResource(R.mipmap.ic_launcher);
+        }
+        int p = s.durationMs > 0
+                ? (int) (s.positionMs * 1000 / s.durationMs) : 0;
+        miniProgress.setProgress(Math.max(0, Math.min(1000, p)));
+        boolean playing = s.status == PlaybackState.Status.PLAYING
+                || s.status == PlaybackState.Status.BUFFERING;
+        miniPlayPause.setImageResource(playing
+                ? android.R.drawable.ic_media_pause
+                : android.R.drawable.ic_media_play);
+    }
+
     private void bindProfile() {
         Session session = AuthManager.get(this).current();
         String fallback = getString(R.string.chiroot_user_fallback);

@@ -45,6 +45,11 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.VH> {
         notifyDataSetChanged();
     }
 
+    /** Snapshot of the currently displayed songs (player queue context). */
+    public java.util.List<Song> songs() {
+        return new java.util.ArrayList<>(items);
+    }
+
     public void append(List<Song> songs) {
         if (songs == null || songs.isEmpty()) {
             return;
