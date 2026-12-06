@@ -1,0 +1,70 @@
+=== diag d5f81b67ffdc0e9f3c6d11d2217b8ac5a9c0ce52 2026-12-06T07:22:08Z ===
+--- focus ---
+  mCurrentFocus=Window{3472d70 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
+  mFocusedApp=AppWindowToken{6bc6c05 token=Token{193db7c ActivityRecord{ae4126f u0 id.my.chiroot.tv/.ui.MainActivity t9}}}
+    mFocusedApp=Token{193db7c ActivityRecord{ae4126f u0 id.my.chiroot.tv/.ui.MainActivity t9}}
+--- uiautomator ---
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="1"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[432,207][1488,873]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,239][1456,841]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,239][1456,841]"><node index="0" text="" resource-id="android:id/parentPanel" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,239][1456,841]"><node index="0" text="" resource-id="android:id/topPanel" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,239][1456,345]"><node index="0" text="" resource-id="android:id/title_template" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,239][1456,329]"><node index="0" text="Day 1" resource-id="android:id/alertTitle" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[512,275][1408,329]" /></node><node index="1" text="" resource-id="android:id/titleDividerNoCustom" class="android.view.View" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,329][1456,345]" /></node><node index="1" text="" resource-id="android:id/contentPanel" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,345][1456,841]"><node index="0" text="" resource-id="android:id/select_dialog_listview" class="android.widget.ListView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="true" focused="true" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[464,345][1456,841]"><node index="0" text="Putar" resource-id="android:id/text1" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="true" bounds="[464,345][1456,441]" /><node index="1" text="Putar berikutnya" resource-id="android:id/text1" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" c
+--- service records ---
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{9297c5c u0 id.my.chiroot.tv/.player.PlaybackService}
+    intent={act=androidx.media3.session.MediaSessionService cmp=id.my.chiroot.tv/.player.PlaybackService}
+    packageName=id.my.chiroot.tv
+    processName=id.my.chiroot.tv
+    baseDir=/data/app/id.my.chiroot.tv-xVugKsmgecsKehp7Gj3lUw==/base.apk
+    dataDir=/data/user/0/id.my.chiroot.tv
+    app=ProcessRecord{efe5da9 7523:id.my.chiroot.tv/u0a146}
+    isForeground=true foregroundId=1001 foregroundNoti=Notification(channel=default_channel_id pri=0 contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 category=transport groupKey=media3_group_key actions=3 vis=PUBLIC)
+    createTime=-20s996ms startingBgTimeout=--
+    lastActivity=-19s696ms restartTime=-20s996ms createdFromFg=true
+    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=5
+    Bindings:
+    * IntentBindRecord{f69068a CREATE}:
+      intent={act=androidx.media3.session.MediaSessionService cmp=id.my.chiroot.tv/.player.PlaybackService}
+      binder=android.os.BinderProxy@87204fb
+      requested=true received=true hasBound=true doRebind=false
+      * Client AppBindRecord{b32c918 ProcessRecord{efe5da9 7523:id.my.chiroot.tv/u0a146}}
+        Per-process Connections:
+          ConnectionRecord{57a2acf u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@c8d8f2e}
+    All Connections:
+      ConnectionRecord{57a2acf u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@c8d8f2e}
+
+  Connection bindings to services:
+  * ConnectionRecord{57a2acf u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@c8d8f2e}
+    binding=AppBindRecord{b32c918 id.my.chiroot.tv/.player.PlaybackService:id.my.chiroot.tv}
+    conn=android.os.BinderProxy@c8d8f2e flags=0x1001
+--- app/media3 logcat ---
+12-06 07:20:48.171  1975  3187 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
+12-06 07:20:55.016  1975  1992 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
+12-06 07:21:01.008  6276  6276 W MediaSessionCompat: Couldn't find a unique registered media button receiver in the given context.
+12-06 07:21:05.530  1975  6678 I PackageManager.DexOptimizer: Running dexopt (dexoptNeeded=1) on: /data/app/id.my.chiroot.tv-xVugKsmgecsKehp7Gj3lUw==/base.apk pkg=id.my.chiroot.tv isa=x86_64 dexoptFlags=boot_complete,debuggable,public,enable_hidden_api_checks targetFilter=verify oatDir=/data/app/id.my.chiroot.tv-xVugKsmgecsKehp7Gj3lUw==/oat classLoaderContext=PCL[]
+12-06 07:21:05.535  1826  1826 V installd: DexInv: --- BEGIN '/data/app/id.my.chiroot.tv-xVugKsmgecsKehp7Gj3lUw==/base.apk' ---
+12-06 07:21:05.824  6685  6685 I dex2oat : /apex/com.android.runtime/bin/dex2oat --input-vdex-fd=-1 --output-vdex-fd=10 --resolve-startup-const-strings=true --max-image-block-size=524288 --compiler-filter=verify --debuggable --classpath-dir=/data/app/id.my.chiroot.tv-xVugKsmgecsKehp7Gj3lUw== --class-loader-context=PCL[] --generate-mini-debug-info --compact-dex-level=none --compilation-reason=boot
+12-06 07:21:11.934  1826  1826 V installd: DexInv: --- END '/data/app/id.my.chiroot.tv-xVugKsmgecsKehp7Gj3lUw==/base.apk' (success) ---
+12-06 07:21:12.309  1975  6678 I BackgroundDexOptService: Pinning optimized code {id.my.chiroot.tv}
+12-06 07:21:23.728  1975  2266 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity (has extras)} from uid 2000
+12-06 07:21:27.946  1975  2899 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=chiroottv://auth-callback?code=invalid_ci_probe flg=0x10000000 cmp=id.my.chiroot.tv/.ui.AuthCallbackActivity} from uid 2000
+12-06 07:21:28.514  1975  3900 I ActivityTaskManager: START u0 {flg=0x10008000 cmp=id.my.chiroot.tv/.ui.LoginActivity (has extras)} from uid 10146
+12-06 07:21:28.644  1975  3077 W ActivityTaskManager: Duplicate finish request for ActivityRecord{3af21db u0 id.my.chiroot.tv/.ui.AuthCallbackActivity t6 f}
+12-06 07:21:32.283  1975  3184 I ActivityManager: Force stopping id.my.chiroot.tv appid=10146 user=0: from pid 7511
+12-06 07:21:32.284  1975  3184 I ActivityManager: Killing 3499:id.my.chiroot.tv/u0a146 (adj 0): stop id.my.chiroot.tv
+12-06 07:21:32.285  1975  3184 W ActivityTaskManager: Force removing ActivityRecord{6b116c1 u0 id.my.chiroot.tv/.ui.LoginActivity t6 f}: app died, no saved state
+12-06 07:21:33.526  1975  3187 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=id.my.chiroot.tv/.ui.MainActivity} from uid 2000
+12-06 07:21:33.768  1975  2012 I ActivityManager: Start proc 7523:id.my.chiroot.tv/u0a146 for activity {id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity}
+12-06 07:21:34.480  7523  7523 W RenderThread: type=1400 audit(0.0:107): avc: denied { write } for name="property_service" dev="tmpfs" ino=7426 scontext=u:r:untrusted_app:s0:c146,c256,c512,c768 tcontext=u:object_r:property_socket:s0 tclass=sock_file permissive=0 app=id.my.chiroot.tv
+12-06 07:21:34.593  1975  2004 I WindowManager: Screen frozen for +710ms due to Window{4fd61b9 u0 Splash Screen id.my.chiroot.tv}
+12-06 07:21:35.493  1975  2010 I ActivityTaskManager: Displayed id.my.chiroot.tv/.ui.MainActivity: +1s969ms
+12-06 07:21:47.458  7523  7523 D SongActions: Putar clicked id=f7a6d5f6-8080-4fc1-bf9b-a6303bcc71c3
+12-06 07:21:47.459  7523  7523 D MusicPlayerManager: play(f7a6d5f6-8080-4fc1-bf9b-a6303bcc71c3) source=24 playable=24 start=3
+12-06 07:21:47.470  7523  7523 I MediaController: Init ea98159 [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 07:21:47.476  7523  7523 D MusicPlayerManager: runWhenReady deferred (connecting=true)
+12-06 07:21:47.483  7523  7523 D PlaybackService: onCreate
+12-06 07:21:47.484  7523  7523 I ExoPlayerImpl: Init 9790291 [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 07:21:47.502  1975  1993 E InputDispatcher: Window handle Window{3d96962 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.MainActivity} has no registered input channel
+12-06 07:21:47.617  7523  7523 I MediaSessionImpl: Init d1a36cd [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 07:21:47.695  7523  7523 D PlaybackService: onGetSession session=true
+12-06 07:21:47.699  7523  7523 I MediaController: Init 2404dce [AndroidXMedia3/1.4.1] [generic_x86_64, Android SDK built for x86_64, Google, 29]
+12-06 07:21:47.714  7523  7523 D MusicPlayerManager: MediaController connected (pending=true)
+12-06 07:21:47.829  1975  2437 I MediaFocusControl: requestAudioFocus() from uid/pid 10146/7523 clientId=android.media.AudioManager@e66694candroidx.media3.exoplayer.AudioFocusManager$AudioFocusListener@2782d95 callingPack=id.my.chiroot.tv req=1 flags=0x0 sdk=34
+12-06 07:21:48.741  1975  1975 D MediaSessionService: Media button session is changed to id.my.chiroot.tv/androidx.media3.session.id. (userId=0)
