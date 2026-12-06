@@ -73,7 +73,7 @@ jobs:
           echo "$BAD" | grep -q "package: name='id.my.chiroot.tv'"
           echo "$BAD" | grep -q "launchable-activity: name='id.my.chiroot.tv.ui.SplashActivity'"
           echo "::notice::ASSERT OK: package id.my.chiroot.tv + launchable SplashActivity"
-          "$AAPT2" dump xmltree "$APK" AndroidManifest.xml > /tmp/mtree.txt
+          "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/mtree.txt
           grep -c "android.intent.category.LEANBACK_LAUNCHER" /tmp/mtree.txt > /tmp/lb.count || true
           grep -c "android.intent.category.LAUNCHER\"" /tmp/mtree.txt > /tmp/l.count || true
           LB=$(cat /tmp/lb.count); LA=$(cat /tmp/l.count)
