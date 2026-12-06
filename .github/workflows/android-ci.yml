@@ -475,12 +475,30 @@ jobs:
           # --- shot-14: collapsible sidebar (D-pad: UP → toggle at rail top,
           # ENTER → collapse; assert collapsed width + icons-only, shoot,
           # then expand back) ---
+          timeout 15 "$ADB_BIN" shell dumpsys window displays 2>/dev/null \
+            | grep -m2 mCurrentFocus | while IFS= read -r l; do echo "::notice::focus-before: $l"; done || true
           timeout 15 "$ADB_BIN" shell input keyevent 19
           sleep 0.5
+          timeout 15 "$ADB_BIN" shell dumpsys window displays 2>/dev/null \
+            | grep -m2 mCurrentFocus | while IFS= read -r l; do echo "::notice::focus-after-up: $l"; done || true
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 1.5
-          timeout 60 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-          timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/ui_collapsed.xml 2>/dev/null || true
+          sleep 2
+          # uiautomator dump can flake/hang on API29 — retry once, keep output.
+          for attempt in 1 2; do
+            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+              > /tmp/dump_out.txt 2>/tmp/dump_err.txt || true
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml \
+              > /tmp/ui_collapsed.xml 2>/dev/null || true
+            if [ -s /tmp/ui_collapsed.xml ]; then break; fi
+            echo "::warning::uiautomator dump attempt $attempt kosong — retry"
+            sleep 1
+          done
+          { cat /tmp/dump_out.txt 2>/dev/null; cat /tmp/dump_err.txt 2>/dev/null; } \
+            | while IFS= read -r l; do echo "::notice::dump: $l"; done || true
+          if [ ! -s /tmp/ui_collapsed.xml ]; then
+            echo "::error::uiautomator dump kosong setelah 2 percobaan"
+            exit 1
+          fi
           python3 - <<'PY'
           import re, sys
           try:
