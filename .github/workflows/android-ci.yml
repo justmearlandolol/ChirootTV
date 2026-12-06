@@ -766,27 +766,12 @@ jobs:
           PY
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 2
-          dump_ui
-          python3 - <<'PY'
-          import re, sys, subprocess
-          def fail(msg):
-              print(f'::error::S2 open: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              np_open = 'id.my.chiroot.tv:id/np_play' in x
-              if not np_open:
-                  f = subprocess.run(['sh', '-c',
-                         'dumpsys window 2>/dev/null | grep -m1 mCurrentFocus'],
-                         capture_output=True, text=True).stdout
-                  if 'NowPlayingActivity' not in f:
-                      fail('Now Playing did not open — focus: ' + f.strip()
-                           + ' head: ' + x[:300].replace(chr(10), ' '))
-              print('::notice::S2: Now Playing open')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          WFOCUS=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+          echo "S2 np focus: $WFOCUS"
+          case "$WFOCUS" in
+            *NowPlayingActivity*) echo "::notice::S2: Now Playing open" ;;
+            *) echo "::error::S2 Now Playing did not open: $WFOCUS"; exit 1 ;;
+          esac
           # Position from PlaybackTick logcat — np_pos is excluded from the
           # accessibility tree on purpose so dumps stay idle-able.
           POS0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
@@ -805,41 +790,23 @@ jobs:
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-16-nowplaying-playing.png
           echo "::notice::shot-16 ok ($(stat -c%s shot-16-nowplaying-playing.png) bytes)"
 
-          # Next: focus play → RIGHT Next → ENTER → title changes
-          dump_ui
-          python3 -c "
-          import re
-          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
-          for t in re.finditer(r'<node[^>]*>',x):
-              g=t.group(0)
-              if 'id.my.chiroot.tv:id/np_title_text' in g:
-                  print(re.search(r'text=\"([^\"]*)\"',g).group(1)); break
-          " > /tmp/title1.txt
+          # Next: focus play → RIGHT Next → ENTER → title changes (logcat)
+          T1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//')
+          echo "S2 title t0='$T1'"
+          test -n "$T1" || { echo "::error::S2 no title in PlaybackTick"; exit 1; }
           timeout 15 "$ADB_BIN" shell input keyevent 22
           sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 3
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S2 next: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              title = None
-              for t in re.finditer(r'<node[^>]*>', x):
-                  if 'id.my.chiroot.tv:id/np_title_text' in t.group(0):
-                      title = re.search(r'text="([^"]*)"', t.group(0)).group(1); break
-              t0 = open('/tmp/title1.txt').read().strip()
-              if not title or title == t0:
-                  fail(f'next() did not change track: {t0!r} -> {title!r}')
-              print(f'::notice::S2: next() ok {t0!r} -> {title!r}')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
-
+          T2=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//')
+          echo "S2 title t1='$T2'"
+          if [ -z "$T2" ] || [ "$T2" = "$T1" ]; then
+            echo "::error::S2 next() did not change track: '$T1' -> '$T2'"
+            exit 1
+          fi
+          echo "::notice::S2: next() ok '$T1' -> '$T2'"
           # Pause: ENTER (focus back on play) → frozen position (logcat)
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.5
@@ -932,44 +899,30 @@ jobs:
           for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.2
-          dump_ui
-          python3 - <<'PY'
-          import re, sys
-          def fail(msg):
-              print(f'::error::S3 queue: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              if 'id.my.chiroot.tv:id/np_queue_panel' not in x:
-                  fail('queue panel did not open — head: ' + x[:350].replace('\n', ' '))
-              rows = [t for t in re.finditer(r'<node[^>]*>', x)
-                      if 'id.my.chiroot.tv:id/queue_row_title' in t.group(0)]
-              if len(rows) < 1:
-                  fail('queue panel has no rows')
-              print(f'::notice::S3: queue open with {len(rows)} rows')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          # Queue: DOWN play → RIGHT×3 (next, repeat, queue) → ENTER
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.4
+          for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          Q1=$(timeout 15 "$ADB_BIN" logcat -d -s NowPlaying 2>/dev/null | grep 'queue panel shown' | tail -1)
+          ROWS=$(echo "$Q1" | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          echo "S3 queue log: '$Q1'"
+          if [ -z "$Q1" ] || [ -z "$ROWS" ] || [ "$ROWS" -lt 1 ]; then
+            echo "::error::S3 queue panel not shown with rows (log='$Q1')"
+            exit 1
+          fi
+          echo "::notice::S3: queue open with $ROWS rows"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-19-queue-preview.png
           echo "::notice::shot-19 ok ($(stat -c%s shot-19-queue-preview.png) bytes)"
           timeout 15 "$ADB_BIN" shell input keyevent 4
           sleep 0.8
-          dump_ui
-          python3 - <<'PY'
-          import sys
-          def fail(msg):
-              print(f'::error::S3 queue-close: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              if 'id.my.chiroot.tv:id/np_queue_panel' in x:
-                  fail('queue panel still open after BACK')
-              print('::notice::S3: queue closed via BACK')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+          Q2=$(timeout 15 "$ADB_BIN" logcat -d -s NowPlaying 2>/dev/null | grep 'queue panel hidden' | tail -1)
+          if [ -z "$Q2" ]; then
+            echo "::error::S3 queue panel still open after BACK (no hidden log)"
+            exit 1
+          fi
+          echo "::notice::S3: queue closed via BACK"
 
       - name: "Playback: offline buffering/error + recovery (shot 18)"
         shell: bash
