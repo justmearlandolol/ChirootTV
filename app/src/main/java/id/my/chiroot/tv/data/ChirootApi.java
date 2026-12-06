@@ -371,11 +371,12 @@ public final class ChirootApi {
      */
     public static void fetchAuthUser(String bearer, final ObjectCallback cb) {
         Supabase.getRaw("/auth/v1/user", bearer, (code, json, transport) -> {
-            if (transport != null || code >= 400 || json == null) {
+            JSONObject user = (json instanceof JSONObject) ? (JSONObject) json : null;
+            if (transport != null || code >= 400 || user == null) {
                 cb.onDone(null, errorMessage(json, code, transport));
                 return;
             }
-            cb.onDone(json, null);
+            cb.onDone(user, null);
         });
     }
 
