@@ -209,11 +209,17 @@ public class NowPlayingActivity extends AppCompatActivity {
         queuePanel.setVisibility(open ? View.VISIBLE : View.GONE);
         if (open) {
             render(manager.getState());
+            // CI asserts panel state from logcat (uiautomator cannot dump
+            // while position text ticks).
+            android.util.Log.d("NowPlaying",
+                    "queue panel shown rows=" + queueAdapter.getItemCount());
             if (queueAdapter.getItemCount() > 0) {
                 queueList.requestFocus();
             } else {
                 queueClose.requestFocus();
             }
+        } else {
+            android.util.Log.d("NowPlaying", "queue panel hidden");
         }
     }
 
@@ -229,6 +235,7 @@ public class NowPlayingActivity extends AppCompatActivity {
     private int lastQueueSize = -1;
     private int lastQueueIndex = -1;
     private String lastDurLabel;
+    private String lastPosLabel;
     private String lastErrorText;
 
     private void render(PlaybackState s) {
@@ -313,7 +320,11 @@ public class NowPlayingActivity extends AppCompatActivity {
             int p = s.durationMs > 0
                     ? (int) (s.positionMs * 1000 / s.durationMs) : 0;
             seek.setProgress(Math.max(0, Math.min(1000, p)));
-            posView.setText(s.positionLabel());
+            String pos = s.positionLabel();
+            if (!pos.equals(lastPosLabel)) {
+                lastPosLabel = pos;
+                posView.setText(pos);
+            }
             String dur = s.durationLabel();
             if (!dur.equals(lastDurLabel)) {
                 lastDurLabel = dur;
