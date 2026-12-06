@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -33,6 +34,8 @@ import id.my.chiroot.tv.net.Supabase;
  * <p>All public methods must run on the main thread.</p>
  */
 public final class MusicPlayerManager {
+
+    private static final String TAG = "MusicPlayerManager";
 
     public interface Listener {
         void onPlaybackStateChanged(PlaybackState state);
@@ -132,6 +135,8 @@ public final class MusicPlayerManager {
             playable.add(0, song);
             start = 0;
         }
+        Log.d(TAG, "play(" + song.id() + ") source=" + source.size()
+                + " playable=" + playable.size() + " start=" + start);
         if (playable.isEmpty()) {
             pendingError = appContext.getString(R.string.playback_error_no_audio);
             publish();
@@ -316,6 +321,7 @@ public final class MusicPlayerManager {
         if (controller != null) {
             r.run();
         } else {
+            Log.d(TAG, "runWhenReady deferred (connecting=" + connecting + ")");
             pendingWhenReady = r;
         }
     }
@@ -344,11 +350,14 @@ public final class MusicPlayerManager {
                 connecting = false;
                 Runnable pending = pendingWhenReady;
                 pendingWhenReady = null;
+                Log.d(TAG, "MediaController connected (pending="
+                        + (pending != null) + ")");
                 if (pending != null) {
                     pending.run();
                 }
                 publish();
             } catch (Exception e) {
+                Log.e(TAG, "MediaController connect failed", e);
                 connecting = false;
                 controllerFuture = null;
                 pendingError = appContext.getString(
@@ -372,6 +381,8 @@ public final class MusicPlayerManager {
     }
 
     private void handleError(PlaybackException error) {
+        Log.e(TAG, "player error code=" + error.errorCode
+                + " msg=" + error.getMessage());
         if (urlRetries < 1 && !queue.isEmpty()) {
             // Expired/broken URL: rebuild once from the source of truth.
             urlRetries++;

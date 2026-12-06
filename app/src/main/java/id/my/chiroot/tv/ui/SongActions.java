@@ -73,7 +73,11 @@ final class SongActions {
         MusicPlayerManager player =
                 MusicPlayerManager.get(fragment.requireContext());
         labels.add(fragment.getString(R.string.action_play));
-        actions.add(() -> player.play(song, queueContext));
+        actions.add(() -> {
+            android.util.Log.d("SongActions",
+                    "Putar clicked id=" + song.id());
+            player.play(song, queueContext);
+        });
         labels.add(fragment.getString(R.string.action_play_next));
         actions.add(() -> player.playNext(song));
         labels.add(fragment.getString(R.string.action_add_queue));
