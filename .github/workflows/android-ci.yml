@@ -584,7 +584,8 @@ jobs:
               g = t.group(0)
               if 'focused="true"' in g:
                   mm = re.search(r'resource-id="([^"]*)"', g)
-                  print(mm.group(1) if mm else '')
+                  rid = mm.group(1) if mm else ''
+                  print(rid if rid else 'NO-ID')
                   break
           else:
               print('')
@@ -623,6 +624,33 @@ jobs:
             echo "::error::cannot select $label (idx $target) last=$sel"
             return 1
           }
+          wait_for_cards() {
+            local attempt
+            for attempt in $(seq 1 15); do
+              dump_ui
+              if grep -q 'song_card' /tmp/uidump.xml 2>/dev/null; then
+                echo "grid ready (attempt $attempt)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::song grid never appeared"
+            return 1
+          }
+          get_focus() {
+            local attempt fid=""
+            for attempt in 1 2 3 4; do
+              dump_ui
+              fid=$(python3 /tmp/focus_id.py 2>/dev/null || true)
+              if [ -n "$fid" ]; then
+                printf '%s' "$fid"
+                return 0
+              fi
+              sleep 0.6
+            done
+            printf '%s' "$fid"
+            return 0
+          }
           tick_pos() {
             timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
               | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
@@ -640,6 +668,8 @@ jobs:
               | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
           }
           # focus=toggle after shot-14 → RIGHT search → shot-21 (cards+⋮)
+          # cold-start guard: wait until the grid is bound before sending keys
+          wait_for_cards
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 22
@@ -649,8 +679,7 @@ jobs:
           # DOWN → card focused → shot-22
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.6
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           echo "overflow card focus='$FID'"
           case "$FID" in
             *song_menu_dot) echo "::error::focus on dot, expected card"; exit 1 ;;
@@ -661,8 +690,7 @@ jobs:
           # RIGHT → its ⋮ focused → shot-23
           timeout 15 "$ADB_BIN" shell input keyevent 22
           sleep 0.5
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           echo "overflow dot focus='$FID'"
           case "$FID" in
             *song_menu_dot) ;;
@@ -679,8 +707,7 @@ jobs:
           # BACK closes the sheet and restores focus to the exact dot
           timeout 15 "$ADB_BIN" shell input keyevent 4
           sleep 0.8
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           echo "focus after BACK='$FID'"
           case "$FID" in
             *song_menu_dot) echo "::notice::overflow: focus restored to dot" ;;
@@ -690,14 +717,12 @@ jobs:
           for row in 2 3; do
             timeout 15 "$ADB_BIN" shell input keyevent 20
             sleep 0.5
-            dump_ui
-            FID=$(python3 /tmp/focus_id.py)
+            FID=$(get_focus)
             case "$FID" in
               *song_menu_dot) ;;
               *) timeout 15 "$ADB_BIN" shell input keyevent 22
                  sleep 0.4
-                 dump_ui
-                 FID=$(python3 /tmp/focus_id.py) ;;
+                 FID=$(get_focus) ;;
             esac
             case "$FID" in
               *song_menu_dot) echo "::notice::overflow: row $row dot reachable ($FID)" ;;
@@ -707,8 +732,7 @@ jobs:
           # Land back on a card for the direct-play step
           timeout 15 "$ADB_BIN" shell input keyevent 21
           sleep 0.4
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           case "$FID" in
             *song_menu_dot) echo "::error::LEFT kept focus on dot"; exit 1 ;;
             *) echo "::notice::overflow: back on card ('$FID')" ;;
@@ -761,7 +785,8 @@ jobs:
               g = t.group(0)
               if 'focused="true"' in g:
                   mm = re.search(r'resource-id="([^"]*)"', g)
-                  print(mm.group(1) if mm else '')
+                  rid = mm.group(1) if mm else ''
+                  print(rid if rid else 'NO-ID')
                   break
           else:
               print('')
@@ -800,6 +825,33 @@ jobs:
             echo "::error::cannot select $label (idx $target) last=$sel"
             return 1
           }
+          wait_for_cards() {
+            local attempt
+            for attempt in $(seq 1 15); do
+              dump_ui
+              if grep -q 'song_card' /tmp/uidump.xml 2>/dev/null; then
+                echo "grid ready (attempt $attempt)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::song grid never appeared"
+            return 1
+          }
+          get_focus() {
+            local attempt fid=""
+            for attempt in 1 2 3 4; do
+              dump_ui
+              fid=$(python3 /tmp/focus_id.py 2>/dev/null || true)
+              if [ -n "$fid" ]; then
+                printf '%s' "$fid"
+                return 0
+              fi
+              sleep 0.6
+            done
+            printf '%s' "$fid"
+            return 0
+          }
           tick_pos() {
             timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
               | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
@@ -817,8 +869,8 @@ jobs:
               | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
           }
           # Focus is on a song card (previous step) — ENTER = play directly.
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          wait_for_cards
+          FID=$(get_focus)
           echo "S1 start focus='$FID'"
           case "$FID" in
             *song_menu_dot) echo "::error::S1 focus on dot, expected card"; exit 1 ;;
@@ -855,8 +907,7 @@ jobs:
           ST_A=$(tick_status)
           timeout 15 "$ADB_BIN" shell input keyevent 22
           sleep 0.4
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           case "$FID" in
             *song_menu_dot) ;;
             *) echo "::error::expected dot focus before menu (got '$FID')"; exit 1 ;;
@@ -887,8 +938,7 @@ jobs:
             exit 1
           fi
           echo "::notice::S1: add-to-queue ok ($Q0 -> $Q1)"
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           case "$FID" in
             *song_menu_dot) echo "::notice::S1: focus back on dot after action" ;;
             *) echo "::error::focus lost after sheet action (got '$FID')"; exit 1 ;;
@@ -899,16 +949,14 @@ jobs:
           sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.5
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           case "$FID" in
             *song_menu_dot) echo "::error::DOWN landed on dot (got '$FID')"; exit 1 ;;
           esac
           T_OLD=$(tick_title)
           timeout 15 "$ADB_BIN" shell input keyevent 22
           sleep 0.4
-          dump_ui
-          FID=$(python3 /tmp/focus_id.py)
+          FID=$(get_focus)
           case "$FID" in
             *song_menu_dot) ;;
             *) echo "::error::expected dot on second card (got '$FID')"; exit 1 ;;
@@ -984,7 +1032,8 @@ jobs:
               g=t.group(0)
               if 'focused=\"true\"' in g:
                   mm=re.search(r'resource-id=\"([^\"]*)\"',g)
-                  print(mm.group(1) if mm else '?'); break
+                  rid=mm.group(1) if mm else '?'
+                  print('' if rid.endswith(':song_card') or rid.endswith(':track_row') else rid); break
           else:
               print('')
           " 2>>/tmp/fiderr.log || true)

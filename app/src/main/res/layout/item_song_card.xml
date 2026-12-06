@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Song tile for the catalog grid — focusable (lime ring per board). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/song_card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/item_card"
