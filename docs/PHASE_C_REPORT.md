@@ -235,7 +235,104 @@ build, awaiting physical-TV verification*.
 
 ---
 
-**Next step: owner runs the checklist (APK link above) + retests TV Open with
-`1.0.0-mvp2` → reports results → this report is updated with the sign-off
-table → Phase C approval → only then Milestone D (Media3 playback & Now
-Playing).**
+## 10. Milestone C refinements — profile identity, grid spacing, collapsible sidebar
+
+**Run `47611209648` — GREEN (both jobs) at `0a920e8` · APK `versionCode 3 /
+1.0.0-mvp3`.** Scope: owner-requested UI refinements on the *existing*
+implementation — native Java Views only, no schema/RLS changes,
+`chiroot_tv_remote_sync.sql` still **UNEXECUTED**, PR #1 still open.
+
+### 10.1 Profile picture & username (sidebar footer)
+
+- New resolver `data/ProfileInfo` — strict priority, **never e-mail**:
+  name = `profiles.display_name` → auth `user_metadata` (`name`/`full_name`)
+  → fallback **"Chiroot User"**; avatar = `profiles.pfp` (either
+  `data:image/…;base64,…` or the storage `https://…` URL) →
+  `user_metadata.picture`/`avatar_url` → default initial letter.
+- New `ChirootApi.fetchAuthUser` (`GET /auth/v1/user`); footer composes
+  `fetchProfile` + `fetchAuthUser` asynchronously and renders a circular
+  avatar (oval clip-to-outline ImageView) over the default initial pill.
+- Backend contract re-checked live against Supabase this pass:
+  `display_name` = "Arlando Dimas Antasena", `pfp` in both formats, Google
+  metadata keys `name/full_name/picture/avatar_url` — no invented data.
+- **[AUTO]** `ProfileInfoTest` (10 cases: e-mail-never-primary, `data:` pfp,
+  metadata fallbacks, initial) ran green inside
+  `assembleDebug testDebugUnitTest` (run `47611209648`).
+- **[MANUAL pending]** avatar + resolved name on an *owner* session (CI runs
+  guest, footer correctly shows "Tamu…"). Owner tests this together with the
+  §9 Open-button retest on the physical TV.
+
+### 10.2 Songs grid & row spacing
+
+- New `SpaceItemDecoration` — **14dp** (12–16dp band, dense):
+  Songs grid (span 4), Discover row, My Songs row, Playlists grid, +8dp
+  between playlist-detail track rows. Songs cards switched from fixed
+  196dp to `match_parent` so cells stay equal and never overlap.
+- **[AUTO] pixel check shot-4**: inter-card gaps = 28px @density2 = **14dp**
+  at x 817–844 / 1162–1189 / 1507–1534; artwork proportions unchanged.
+- Refreshed shots: `4` Songs, `4b` focus-in-grid, `5` My Songs, `6`
+  Discover, `7` Playlists, `8` Settings, `10` playlist detail.
+
+### 10.3 Collapsible sidebar
+
+- Toggle = focusable pill at rail top (hamburger vector +
+  contentDescription, D-pad reachable). Expanded **216dp ↔ collapsed 72dp**
+  via 260ms `ValueAnimator`; state remembered for the whole session
+  (static); collapsed shows icons only (labels/brand/name hidden, logo icon
+  + avatar retained, all centered).
+- Focus safety: deterministic initial focus (first rail item),
+  explicit `nextFocusUp/Down` between toggle ↔ Songs, and
+  `toggle.requestFocus()` if focus would be lost on animation end.
+- Collapsed selected tab stays identifiable: active icon re-tinted lime
+  (`star_dark`→`accent` logic reversed for icons) + lime pill highlight
+  retained; expanded state keeps text lime-highlight.
+- **[AUTO] new shot-14 `shot-14-collapsed-sidebar.png`**: CI does D-pad
+  UP → ENTER (no touch), asserts via `uiautomator dump` that rail width <
+  220px and nav labels are empty, screenshots, then ENTER again to expand.
+- **[AUTO] pixel check**: rail surface edge = **432px expanded / 144px
+  collapsed** (= 216dp/72dp @density2); collapsed active icon pill x29–115;
+  rail `surface` (#141421) restored — a missing `android:` prefix on
+  `background` found & fixed during this pass.
+
+### 10.4 Remote/D-pad compatibility
+
+- **[AUTO]** emulator (no mouse/touch): fresh Main launch → focus rail →
+  UP to toggle → ENTER collapse → assert → ENTER expand; earlier rounds'
+  D-pad flows (shot-3 focus ring, shot-4b grid focus, shot-5…10 navigation)
+  re-ran green in the same build.
+- **[MANUAL pending]** full physical-TV remote walkthrough (collapse from
+  sidebar, sidebar↔grid movement, back to sidebar, open profile/settings)
+  — part of the owner checklist session.
+
+### 10.5 Visual consistency
+
+- Palette/logo/typography untouched (`#D8FF7A / #0B0B0F / #141421 /
+  #1F1F2E`, original Chiroot logo, large TV type). All **14 shots**
+  (1–12 + 4b + 14) re-published to branch `ci-screenshots` and refreshed in
+  `docs/screenshots/`.
+
+### 10.6 Build, tests, APK
+
+- Run **`47611209648` GREEN** (Build & unit test + Emulator screenshots);
+  badging assert: `versionCode 3 / 1.0.0-mvp3`, launcher assertions
+  (LEANBACK=1/LAUNCHER=1 → SplashActivity) still green.
+- **New APK** (supersedes mvp2 for install/retest):
+  `https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk`
+  — **5,896,297 B**, blob `55a3aa8e`, `versionCode 3 / 1.0.0-mvp3`.
+
+### 10.7 Honest pending list
+
+- Owner-session avatar/username screenshot + physical-TV D-pad walkthrough
+  + 720p visual check = **[MANUAL]** (same owner session as §9 retest —
+  use **mvp3** APK).
+- §9 launcher Open-button retest still pending (now with mvp3).
+- No feature marked verified without the corresponding run/pixel evidence
+  above; guest-mode results are never presented as owner-flow proof.
+
+---
+
+**Next step: owner runs the checklist with `1.0.0-mvp3` (APK link in §10.6)
++ retests TV Open + verifies sidebar collapse, spacing and avatar/username
+on-device → reports results → this report is updated with the sign-off
+table → Phase C approval → only then Milestone D (Media3 playback &
+Now Playing), which is explicitly deferred until that confirmation.**
