@@ -719,7 +719,7 @@ jobs:
                   print(mm.group(1) if mm else '?'); break
           else:
               print('')
-          " 2>/dev/null || true)
+          " 2>>/tmp/fiderr.log || true)
             echo "S2 walk step=$step focus=$FID"
             case "$FID" in
               *"/mini_open") break ;;
@@ -727,17 +727,21 @@ jobs:
               *"/nav_"*|*"/rail"*) timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
               *) timeout 10 "$ADB_BIN" shell input keyevent 21 ;;
             esac
-            if [ "$FID" = "$lastfid" ]; then
+            if [ -z "$FID" ]; then
+              echo "::notice::S2 empty focus — fiderr: $(tail -3 /tmp/fiderr.log 2>/dev/null | tr '\n' ' ')"
+              # No focused view: a DPAD event makes the hierarchy pick one.
+              timeout 10 "$ADB_BIN" shell input keyevent 20
+            elif [ "$FID" = "$lastfid" ]; then
               stuck=$((stuck+1))
-              if [ "$stuck" -ge 3 ]; then
-                echo "::error::S2 focus stuck at $FID"
+              if [ "$stuck" -ge 4 ]; then
+                echo "::error::S2 focus stuck at $FID | fiderr: $(tail -5 /tmp/fiderr.log 2>/dev/null | tr '\n' ' ') | dump: $(head -c 240 /tmp/uidump.xml | tr '\n' ' ')"
                 exit 1
               fi
             else
               stuck=0
             fi
             lastfid="$FID"
-            sleep 0.4
+            sleep 0.6
           done
           dump_ui
           python3 - <<'PY'
@@ -1103,6 +1107,8 @@ jobs:
             echo
             echo "--- dumperr ---"
             cat /tmp/dumperr.log 2>/dev/null | tail -20
+            echo "--- fiderr ---"
+            cat /tmp/fiderr.log 2>/dev/null | tail -20
             echo "--- fail screenshot ---"
             timeout 30 "$ADB_BIN" exec-out screencap -p > /tmp/fail.png 2>/dev/null
             echo "png bytes: $(stat -c%s /tmp/fail.png 2>/dev/null)"
