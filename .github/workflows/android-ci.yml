@@ -561,30 +561,46 @@ jobs:
           sleep 0.6
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.2
-          # Fresh AlertDialog lists often have NO selection → CENTER does
-          # nothing. Nudge DOWN to select the first item, then verify.
-          timeout 10 "$ADB_BIN" shell input keyevent 20
-          sleep 0.4
-          dump_ui
+          # Dialog list selection can start anywhere; correct it until the
+          # first item "Putar" is selected (UP/DOWN nudges), then verify.
+          for attempt in 1 2 3 4 5; do
+            dump_ui
+            SEL=$(python3 -c "
+          import re
+          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>',x):
+              g=t.group(0)
+              if 'selected=\"true\"' in g:
+                  mm=re.search(r'text=\"([^\"]*)\"',g)
+                  print(mm.group(1) if mm else ''); break
+          else:
+              print('')
+          " 2>/dev/null || true)
+            echo "S1 selection attempt $attempt: '$SEL'"
+            if [ "$SEL" = "Putar" ]; then break; fi
+            if [ -z "$SEL" ]; then
+              timeout 10 "$ADB_BIN" shell input keyevent 20
+            else
+              timeout 10 "$ADB_BIN" shell input keyevent 19
+            fi
+            sleep 0.35
+          done
           python3 - <<'PY'
           import re, sys
           def fail(msg):
               print(f'::error::S1 sheet: {msg}'); sys.exit(1)
-          def read():
+          try:
               x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if not x.strip():
+                  fail('empty ui dump after card ENTER')
+              if 'Putar' not in x:
+                  fail('action sheet without Putar — dump head: ' + x[:350].replace(chr(10), ' '))
               sel = []
               for t in re.finditer(r'<node[^>]*>', x):
                   g = t.group(0)
                   if 'selected="true"' in g:
                       mm = re.search(r'text="([^"]*)"', g)
                       sel.append(mm.group(1) if mm else '')
-              return x, sel
-          try:
-              x, sel = read()
-              if not x.strip():
-                  fail('empty ui dump after card ENTER')
-              if 'Putar' not in x:
-                  fail('action sheet without Putar — dump head: ' + x[:350].replace(chr(10), ' '))
               if not sel or sel[0] != 'Putar':
                   fail(f'dialog selection not Putar: {sel!r}')
               print('::notice::S1: sheet open, selected=Putar')
