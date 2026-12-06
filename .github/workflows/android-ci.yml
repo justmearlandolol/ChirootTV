@@ -552,16 +552,32 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            # Remove first: a failed dump must NOT leave a stale file that
-            # silently passes/fails later asserts.
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
             timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
             for _try in 1 2 3; do
-              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
-                break
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
               fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
               sleep 1
             done
-            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
           }
           # focus=toggle after shot-14 → DOWN Songs → RIGHT search → DOWN card
           timeout 15 "$ADB_BIN" shell input keyevent 20
@@ -660,16 +676,32 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            # Remove first: a failed dump must NOT leave a stale file that
-            # silently passes/fails later asserts.
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
             timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
             for _try in 1 2 3; do
-              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
-                break
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
               fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
               sleep 1
             done
-            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
           }
           # Card → LEFT rail → DOWN×6 → mini-open → Now Playing
           timeout 15 "$ADB_BIN" shell input keyevent 21
@@ -827,16 +859,32 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            # Remove first: a failed dump must NOT leave a stale file that
-            # silently passes/fails later asserts.
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
             timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
             for _try in 1 2 3; do
-              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
-                break
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
               fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
               sleep 1
             done
-            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
           }
           # Resume → focus seek → RIGHT×6 → position jumps
           timeout 15 "$ADB_BIN" shell input keyevent 23
@@ -939,16 +987,32 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            # Remove first: a failed dump must NOT leave a stale file that
-            # silently passes/fails later asserts.
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
             timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
             for _try in 1 2 3; do
-              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; then
-                break
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
               fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
               sleep 1
             done
-            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
           }
           # Offline: wifi off → seek past buffer → loading/error → recover
           timeout 15 "$ADB_BIN" shell svc wifi disable
@@ -1042,6 +1106,11 @@ jobs:
             echo "--- uiautomator ---"
             timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml 2>/dev/null | head -c 4000
             echo
+            echo "--- dumperr ---"
+            cat /tmp/dumperr.log 2>/dev/null | tail -20
+            echo "--- fail screenshot ---"
+            timeout 30 "$ADB_BIN" exec-out screencap -p > /tmp/fail.png 2>/dev/null
+            echo "png bytes: $(stat -c%s /tmp/fail.png 2>/dev/null)"
             echo "--- service records ---"
             timeout 20 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null | head -80
             echo "--- app/media3 logcat ---"
@@ -1060,9 +1129,10 @@ jobs:
           fi
           git checkout ci-artifacts
           cp /tmp/pdiag.txt playback-diag.txt
+          cp /tmp/fail.png playback-fail.png 2>/dev/null || true
           pushed=0
           for attempt in 1 2 3; do
-            git add -f playback-diag.txt
+            git add -f playback-diag.txt playback-fail.png 2>/dev/null || git add -f playback-diag.txt
             if git diff --cached --quiet; then
               pushed=1; break
             fi
