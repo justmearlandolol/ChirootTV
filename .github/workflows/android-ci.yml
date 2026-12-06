@@ -614,7 +614,7 @@ jobs:
           PY
           timeout 15 "$ADB_BIN" shell input keyevent 23
           echo "::notice::S1: Putar selected"
-          sleep 8
+          sleep 10
           dump_ui
           python3 - <<'PY'
           import re, sys
@@ -993,6 +993,50 @@ jobs:
               fail(f'{type(e).__name__}: {e}')
           PY
           echo "::notice::Milestone D playback steps complete"
+
+      - name: Push playback diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "=== diag ${GITHUB_SHA} $(date -u +%FT%TZ) ==="
+            echo "--- focus ---"
+            timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'
+            echo "--- uiautomator ---"
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml 2>/dev/null | head -c 4000
+            echo
+            echo "--- service records ---"
+            timeout 20 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null | head -80
+            echo "--- app/media3 logcat ---"
+            timeout 30 "$ADB_BIN" logcat -d -t 5000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|SongActions|PlaybackService|ExoPlayer|MediaSession|MediaController|FATAL|id.my.chiroot.tv' \
+              | grep -Ev 'AccessibilityNodeInfoDumper|ProfileInstaller|RuntimeInit' \
+              | tail -150
+          } > /tmp/pdiag.txt 2>&1
+          wc -c /tmp/pdiag.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin +ci-artifacts:ci-artifacts 2>/dev/null; then
+            echo "ci-artifacts fetched"
+          else
+            git branch ci-artifacts HEAD
+          fi
+          git checkout ci-artifacts
+          cp /tmp/pdiag.txt playback-diag.txt
+          pushed=0
+          for attempt in 1 2 3; do
+            git add -f playback-diag.txt
+            if git diff --cached --quiet; then
+              pushed=1; break
+            fi
+            if git commit -m "diag: playback failure ${GITHUB_SHA}" && git push origin ci-artifacts; then
+              pushed=1; break
+            fi
+            sleep 3
+          done
+          git checkout -f "${GITHUB_SHA}" >/dev/null 2>&1
+          test "$pushed" = "1"
 
       - name: Collect crash diagnostics
         if: always()
