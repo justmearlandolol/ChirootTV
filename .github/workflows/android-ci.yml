@@ -807,7 +807,9 @@ jobs:
             exit 1
           fi
           echo "::notice::S2: next() ok '$T1' -> '$T2'"
-          # Pause: ENTER (focus back on play) → frozen position (logcat)
+          # Pause: focus is on NEXT after next() — LEFT back to PLAY, ENTER
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.5
           P0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
