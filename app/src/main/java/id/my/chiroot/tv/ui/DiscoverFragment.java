@@ -49,7 +49,19 @@ public class DiscoverFragment extends Fragment {
         state = view.findViewById(R.id.discover_state);
         heroCount = view.findViewById(R.id.discover_hero_count);
 
-        adapter = new SongAdapter(this::onSongClick, dp(190));
+        // Milestone D refinement: card = play now, ⋮ = options sheet.
+        adapter = new SongAdapter(new SongAdapter.Listener() {
+            @Override
+            public void onSongPlay(Song song) {
+                playNow(song);
+            }
+
+            @Override
+            public void onSongMenu(Song song) {
+                SongActions.show(DiscoverFragment.this, song, null, null, null,
+                        adapter == null ? null : adapter.songs());
+            }
+        }, dp(190));
         RecyclerView row = view.findViewById(R.id.discover_row);
         row.setLayoutManager(new LinearLayoutManager(requireContext(),
                 RecyclerView.HORIZONTAL, false));
@@ -62,9 +74,10 @@ public class DiscoverFragment extends Fragment {
         load();
     }
 
-    private void onSongClick(Song song) {
-        SongActions.show(this, song, null, null, null,
-                adapter == null ? null : adapter.songs());
+    /** Card ENTER — immediate playback with this row as the queue. */
+    private void playNow(Song song) {
+        id.my.chiroot.tv.player.MusicPlayerManager.get(requireContext())
+                .play(song, adapter == null ? null : adapter.songs());
     }
 
     private String bearer() {

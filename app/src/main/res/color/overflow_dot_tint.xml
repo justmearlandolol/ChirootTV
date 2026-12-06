@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dot glyph tint: near-white when idle (subtle), near-black on lime. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#0B0B0F" android:state_focused="true" />
+    <item android:color="#0B0B0F" android:state_pressed="true" />
+    <item android:color="#CCFFFFFF" />
+</selector>

@@ -1,8 +1,10 @@
 package id.my.chiroot.tv.ui.adapters;
 
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -16,11 +18,19 @@ import id.my.chiroot.tv.R;
 import id.my.chiroot.tv.data.Playlist;
 import id.my.chiroot.tv.data.Song;
 
-/** Track rows inside playlist detail. Focusable. */
+/**
+ * Track rows inside playlist detail — two independent D-pad targets:
+ * row root = play immediately, ⋮ = existing options sheet. LEFT keeps the
+ * default (rail) behavior; RIGHT toggles row ↔ ⋮; UP/DOWN walk rows.
+ */
 public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
 
     public interface Listener {
-        void onTrackClick(Playlist.Item item, int position);
+        /** Row ENTER — immediate playback of the row's song. */
+        void onTrackPlay(Playlist.Item item, int position);
+
+        /** Overflow ⋮ ENTER — open the existing song options sheet. */
+        void onTrackMenu(Playlist.Item item, int position);
     }
 
     private final List<Playlist.Item> items = new ArrayList<>();
@@ -80,10 +90,37 @@ public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
             holder.artist.setText("");
             holder.duration.setVisibility(View.GONE);
         }
+
+        // Target A: the whole row = play immediately.
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
-                listener.onTrackClick(item, position);
+                listener.onTrackPlay(item, position);
             }
+        });
+        // Target B: ⋮ = existing options sheet (never starts playback).
+        holder.dot.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onTrackMenu(item, position);
+            }
+        });
+
+        holder.itemView.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                return false;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                return holder.dot.requestFocus();
+            }
+            return false;
+        });
+        holder.dot.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                return false;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                return holder.itemView.requestFocus();
+            }
+            return false;
         });
     }
 
@@ -97,6 +134,7 @@ public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
         final TextView title;
         final TextView artist;
         final TextView duration;
+        final ImageButton dot;
 
         VH(@NonNull View itemView) {
             super(itemView);
@@ -104,6 +142,7 @@ public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
             title = itemView.findViewById(R.id.track_title);
             artist = itemView.findViewById(R.id.track_artist);
             duration = itemView.findViewById(R.id.track_duration);
+            dot = itemView.findViewById(R.id.track_menu_dot);
         }
     }
 }

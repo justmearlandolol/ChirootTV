@@ -28,6 +28,21 @@
             android:text="♪"
             android:textColor="@color/accent"
             android:textSize="34sp" />
+
+        <!-- D-pad target #2: options menu (card root itself = play). -->
+        <ImageButton
+            android:id="@+id/song_menu_dot"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="4dp"
+            android:background="@drawable/bg_overflow_dot"
+            android:contentDescription="@string/action_more"
+            android:focusable="true"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_more_vertical"
+            android:tint="@color/overflow_dot_tint" />
     </FrameLayout>
 
     <TextView

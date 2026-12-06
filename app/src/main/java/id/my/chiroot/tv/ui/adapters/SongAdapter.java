@@ -1,8 +1,10 @@
 package id.my.chiroot.tv.ui.adapters;
 
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -18,13 +20,25 @@ import id.my.chiroot.tv.net.Supabase;
 import id.my.chiroot.tv.util.CoverLoader;
 
 /**
- * Song tile adapter used by the Songs grid, Discover row, and liked list.
- * Cards are D-pad focusable with a visible lime ring (item_card selector).
+ * Song tile adapter used by the Songs grid (all modes incl. My Songs liked /
+ * uploads), the Discover row, and other catalog lists.
+ *
+ * <p>Milestone D refinement — two independent D-pad targets per card:</p>
+ * <ul>
+ *   <li>card root — ENTER plays the song immediately (no popup);</li>
+ *   <li>{@code song_menu_dot} (⋮) — ENTER opens the existing options sheet.</li>
+ * </ul>
+ * Focus chain inside the grid: card(p) →RIGHT→ dot(p) →RIGHT→ card(p+1),
+ * and back LEFT; UP/DOWN keep the natural geometric row movement.
  */
 public class SongAdapter extends RecyclerView.Adapter<SongAdapter.VH> {
 
     public interface Listener {
-        void onSongClick(Song song);
+        /** Card ENTER — immediate playback of {@code song}. */
+        void onSongPlay(Song song);
+
+        /** Overflow ⋮ ENTER — open the existing song options sheet. */
+        void onSongMenu(Song song);
     }
 
     private final List<Song> items = new ArrayList<>();
@@ -97,11 +111,76 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.VH> {
         if (url != null) {
             CoverLoader.load(url, holder.cover);
         }
+
+        // Target A: the whole card = play immediately.
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
-                listener.onSongClick(song);
+                listener.onSongPlay(song);
             }
         });
+        // Target B: ⋮ = existing options sheet (never starts playback).
+        holder.dot.setOnClickListener(v -> {
+            if (listener != null) {
+                listener.onSongMenu(song);
+            }
+        });
+
+        // Deterministic LEFT/RIGHT chain (geometry alone is ambiguous when
+        // the ⋮ sits inside the card bounds).
+        holder.itemView.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                return false;
+            }
+            int pos = holder.getBindingAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION) {
+                return false;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                // card(p) → its own ⋮
+                return holder.dot.requestFocus();
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && pos > 0) {
+                // card(p) → previous card's ⋮ (pos 0 keeps default → rail)
+                VH prev = findVH(v, pos - 1);
+                return prev != null && prev.dot.requestFocus();
+            }
+            return false;
+        });
+        holder.dot.setOnKeyListener((v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                return false;
+            }
+            int pos = holder.getBindingAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION) {
+                return false;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                // ⋮(p) → its own card
+                return holder.itemView.requestFocus();
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                // ⋮(p) → next card (end of list keeps default)
+                VH next = findVH(v, pos + 1);
+                return next != null && next.itemView.requestFocus();
+            }
+            return false;
+        });
+    }
+
+    /** Walk up from any child view to the RecyclerView, then find a holder. */
+    private static VH findVH(View from, int position) {
+        View p = from;
+        while (p != null && !(p instanceof RecyclerView)) {
+            View parent = p.getParent() instanceof View
+                    ? (View) p.getParent() : null;
+            p = parent;
+        }
+        if (!(p instanceof RecyclerView)) {
+            return null;
+        }
+        RecyclerView.ViewHolder h =
+                ((RecyclerView) p).findViewHolderForAdapterPosition(position);
+        return h instanceof VH ? (VH) h : null;
     }
 
     @Override
@@ -114,6 +193,7 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.VH> {
         final TextView title;
         final TextView artist;
         final TextView duration;
+        final ImageButton dot;
 
         VH(@NonNull View itemView) {
             super(itemView);
@@ -121,6 +201,7 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.VH> {
             title = itemView.findViewById(R.id.song_title);
             artist = itemView.findViewById(R.id.song_artist);
             duration = itemView.findViewById(R.id.song_duration);
+            dot = itemView.findViewById(R.id.song_menu_dot);
         }
     }
 }

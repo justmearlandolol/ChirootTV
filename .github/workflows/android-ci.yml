@@ -537,7 +537,7 @@ jobs:
           sleep 1.5
 
 
-      - name: "Playback: start song + mini-player (shot-15)"
+      - name: "Overflow card UI (shots 21-24)"
         shell: bash
         run: |
           set -e
@@ -552,8 +552,6 @@ jobs:
           }
           trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
           dump_ui() {
-            # Fresh file only; capture WHY uiautomator fails; fall back to
-            # exec-out /dev/tty then dumpsys view hierarchy.
             timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
             : > /tmp/dumperr.log
             ok=0
@@ -579,65 +577,255 @@ jobs:
               fi
             fi
           }
-          # focus=toggle after shot-14 → DOWN Songs → RIGHT search → DOWN card
+          cat > /tmp/focus_id.py <<'PYEOF'
+          import re
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'focused="true"' in g:
+                  mm = re.search(r'resource-id="([^"]*)"', g)
+                  print(mm.group(1) if mm else '')
+                  break
+          else:
+              print('')
+          PYEOF
+          cat > /tmp/select_item.py <<'PYEOF'
+          import re, sys
+          target = int(sys.argv[1])
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          sel = -1
+          i = 0
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'android:id/text1"' in g:
+                  if 'selected="true"' in g:
+                      sel = i
+                  i += 1
+          print(sel)
+          sys.exit(0 if sel == target else 1)
+          PYEOF
+          select_menu_item() {
+            local target="$1" label="$2" attempt sel
+            for attempt in $(seq 1 14); do
+              dump_ui
+              sel=$(python3 /tmp/select_item.py "$target" 2>/dev/null || true)
+              if [ "$sel" = "$target" ]; then
+                echo "menu selection=$label (idx $target)"
+                return 0
+              fi
+              if [ -z "$sel" ] || [ "$sel" = "-1" ] || [ "$sel" -lt "$target" ]; then
+                timeout 10 "$ADB_BIN" shell input keyevent 20
+              else
+                timeout 10 "$ADB_BIN" shell input keyevent 19
+              fi
+              sleep 0.35
+            done
+            echo "::error::cannot select $label (idx $target) last=$sel"
+            return 1
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_title() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//'
+          }
+          tick_qsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          # focus=toggle after shot-14 → RIGHT search → shot-21 (cards+⋮)
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.4
           timeout 15 "$ADB_BIN" shell input keyevent 22
-          sleep 0.4
+          sleep 0.6
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-21-songs-cards.png
+          echo "::notice::shot-21 ok ($(stat -c%s shot-21-songs-cards.png) bytes)"
+          # DOWN → card focused → shot-22
           timeout 15 "$ADB_BIN" shell input keyevent 20
           sleep 0.6
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          echo "overflow card focus='$FID'"
+          case "$FID" in
+            *song_menu_dot) echo "::error::focus on dot, expected card"; exit 1 ;;
+          esac
+          test -n "$FID" || { echo "::error::no focus on card"; exit 1; }
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-22-card-focused.png
+          echo "::notice::shot-22 ok ($(stat -c%s shot-22-card-focused.png) bytes)"
+          # RIGHT → its ⋮ focused → shot-23
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.5
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          echo "overflow dot focus='$FID'"
+          case "$FID" in
+            *song_menu_dot) ;;
+            *) echo "::error::RIGHT did not focus dot (got '$FID')"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-23-dot-focused.png
+          echo "::notice::shot-23 ok ($(stat -c%s shot-23-dot-focused.png) bytes)"
+          # ENTER on dot opens the options sheet (no playback)
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.2
-          # Dialog list selection can start anywhere; correct it until the
-          # first item "Putar" is selected (UP/DOWN nudges), then verify.
-          for attempt in 1 2 3 4 5; do
+          select_menu_item 0 "Putar"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-24-options-menu.png
+          echo "::notice::shot-24 ok ($(stat -c%s shot-24-options-menu.png) bytes)"
+          # BACK closes the sheet and restores focus to the exact dot
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.8
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          echo "focus after BACK='$FID'"
+          case "$FID" in
+            *song_menu_dot) echo "::notice::overflow: focus restored to dot" ;;
+            *) echo "::error::BACK did not restore focus to dot (got '$FID')"; exit 1 ;;
+          esac
+          # Reachability: dots of the next two grid rows via DOWN (+RIGHT)
+          for row in 2 3; do
+            timeout 15 "$ADB_BIN" shell input keyevent 20
+            sleep 0.5
             dump_ui
-            SEL=$(python3 -c "
+            FID=$(python3 /tmp/focus_id.py)
+            case "$FID" in
+              *song_menu_dot) ;;
+              *) timeout 15 "$ADB_BIN" shell input keyevent 22
+                 sleep 0.4
+                 dump_ui
+                 FID=$(python3 /tmp/focus_id.py) ;;
+            esac
+            case "$FID" in
+              *song_menu_dot) echo "::notice::overflow: row $row dot reachable ($FID)" ;;
+              *) echo "::error::row $row dot unreachable (focus='$FID')"; exit 1 ;;
+            esac
+          done
+          # Land back on a card for the direct-play step
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          case "$FID" in
+            *song_menu_dot) echo "::error::LEFT kept focus on dot"; exit 1 ;;
+            *) echo "::notice::overflow: back on card ('$FID')" ;;
+          esac
+
+      - name: "Playback: start song + mini-player (shot-15)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          cat > /tmp/focus_id.py <<'PYEOF'
           import re
-          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
-          for t in re.finditer(r'<node[^>]*>',x):
-              g=t.group(0)
-              if 'selected=\"true\"' in g:
-                  mm=re.search(r'text=\"([^\"]*)\"',g)
-                  print(mm.group(1) if mm else ''); break
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'focused="true"' in g:
+                  mm = re.search(r'resource-id="([^"]*)"', g)
+                  print(mm.group(1) if mm else '')
+                  break
           else:
               print('')
-          " 2>/dev/null || true)
-            echo "S1 selection attempt $attempt: '$SEL'"
-            if [ "$SEL" = "Putar" ]; then break; fi
-            if [ -z "$SEL" ]; then
-              timeout 10 "$ADB_BIN" shell input keyevent 20
-            else
-              timeout 10 "$ADB_BIN" shell input keyevent 19
-            fi
-            sleep 0.35
-          done
-          python3 - <<'PY'
+          PYEOF
+          cat > /tmp/select_item.py <<'PYEOF'
           import re, sys
-          def fail(msg):
-              print(f'::error::S1 sheet: {msg}'); sys.exit(1)
-          try:
-              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              if not x.strip():
-                  fail('empty ui dump after card ENTER')
-              if 'Putar' not in x:
-                  fail('action sheet without Putar — dump head: ' + x[:350].replace(chr(10), ' '))
-              sel = []
-              for t in re.finditer(r'<node[^>]*>', x):
-                  g = t.group(0)
+          target = int(sys.argv[1])
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          sel = -1
+          i = 0
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'android:id/text1"' in g:
                   if 'selected="true"' in g:
-                      mm = re.search(r'text="([^"]*)"', g)
-                      sel.append(mm.group(1) if mm else '')
-              if not sel or sel[0] != 'Putar':
-                  fail(f'dialog selection not Putar: {sel!r}')
-              print('::notice::S1: sheet open, selected=Putar')
-          except SystemExit:
-              raise
-          except Exception as e:
-              fail(f'{type(e).__name__}: {e}')
-          PY
+                      sel = i
+                  i += 1
+          print(sel)
+          sys.exit(0 if sel == target else 1)
+          PYEOF
+          select_menu_item() {
+            local target="$1" label="$2" attempt sel
+            for attempt in $(seq 1 14); do
+              dump_ui
+              sel=$(python3 /tmp/select_item.py "$target" 2>/dev/null || true)
+              if [ "$sel" = "$target" ]; then
+                echo "menu selection=$label (idx $target)"
+                return 0
+              fi
+              if [ -z "$sel" ] || [ "$sel" = "-1" ] || [ "$sel" -lt "$target" ]; then
+                timeout 10 "$ADB_BIN" shell input keyevent 20
+              else
+                timeout 10 "$ADB_BIN" shell input keyevent 19
+              fi
+              sleep 0.35
+            done
+            echo "::error::cannot select $label (idx $target) last=$sel"
+            return 1
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_title() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//'
+          }
+          tick_qsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          # Focus is on a song card (previous step) — ENTER = play directly.
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          echo "S1 start focus='$FID'"
+          case "$FID" in
+            *song_menu_dot) echo "::error::S1 focus on dot, expected card"; exit 1 ;;
+          esac
+          test -n "$FID" || { echo "::error::S1 no focus on card"; exit 1; }
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          echo "::notice::S1: Putar selected"
+          echo "::notice::S1: card ENTER = direct play (no sheet)"
           sleep 10
           dump_ui
           python3 - <<'PY'
@@ -648,11 +836,12 @@ jobs:
               x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
               if not x.strip():
                   fail('EMPTY ui dump after play (uiautomator failed)')
+              if 'select_dialog_listview' in x:
+                  fail('options sheet opened on card ENTER - must play directly')
               if 'id.my.chiroot.tv:id/mini_player' not in x:
-                  fail('mini-player NOT visible after play — head: '
-                       + x[:350].replace(chr(10), ' ')
-                       + ' | hasSheet=' + str('select_dialog_listview' in x))
-              print('::notice::S1: mini-player visible (playback active)')
+                  fail('mini-player NOT visible after play - head: '
+                       + x[:350].replace(chr(10), ' '))
+              print('::notice::S1: mini-player visible (direct play worked)')
           except SystemExit:
               raise
           except Exception as e:
@@ -660,6 +849,85 @@ jobs:
           PY
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-15-songs-miniplayer.png
           echo "::notice::shot-15 ok ($(stat -c%s shot-15-songs-miniplayer.png) bytes)"
+
+          # test9: opening the options dot must NOT interrupt playback
+          POS_A=$(tick_pos)
+          ST_A=$(tick_status)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          case "$FID" in
+            *song_menu_dot) ;;
+            *) echo "::error::expected dot focus before menu (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          dump_ui
+          grep -q 'Putar' /tmp/uidump.xml || { echo "::error::menu did not open"; exit 1; }
+          sleep 2
+          POS_B=$(tick_pos)
+          ST_B=$(tick_status)
+          echo "menu-while-playing: pos $POS_A -> $POS_B status $ST_A -> $ST_B"
+          if [ "$ST_B" != "PLAYING" ] || [ -z "$POS_B" ] || [ "$POS_B" -le "$POS_A" ]; then
+            echo "::error::opening menu interrupted playback (pos $POS_A->$POS_B status $ST_B)"
+            exit 1
+          fi
+          echo "::notice::S1: menu open while playing - playback continues"
+
+          # test4: Tambah ke antrean (guest item idx 2)
+          Q0=$(tick_qsize)
+          select_menu_item 2 "Tambah ke antrean"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          Q1=$(tick_qsize)
+          echo "qsize $Q0 -> $Q1"
+          if [ -z "$Q0" ] || [ -z "$Q1" ] || [ "$Q1" -le "$Q0" ]; then
+            echo "::error::add-to-queue did not grow the queue ($Q0 -> $Q1)"
+            exit 1
+          fi
+          echo "::notice::S1: add-to-queue ok ($Q0 -> $Q1)"
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          case "$FID" in
+            *song_menu_dot) echo "::notice::S1: focus back on dot after action" ;;
+            *) echo "::error::focus lost after sheet action (got '$FID')"; exit 1 ;;
+          esac
+
+          # test3: menu Putar on ANOTHER card switches the playing song
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          case "$FID" in
+            *song_menu_dot) echo "::error::DOWN landed on dot (got '$FID')"; exit 1 ;;
+          esac
+          T_OLD=$(tick_title)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          dump_ui
+          FID=$(python3 /tmp/focus_id.py)
+          case "$FID" in
+            *song_menu_dot) ;;
+            *) echo "::error::expected dot on second card (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          select_menu_item 0 "Putar"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          T_NEW=$(tick_title)
+          echo "switch: '$T_OLD' -> '$T_NEW'"
+          if [ -z "$T_NEW" ] || [ "$T_NEW" = "$T_OLD" ]; then
+            echo "::error::menu Putar did not switch the playing song ('$T_OLD' -> '$T_NEW')"
+            exit 1
+          fi
+          echo "::notice::S1: menu Putar switched song -> '$T_NEW'"
+          # sheet dismissed; land on that card for the Now Playing step
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
 
       - name: "Playback: Now Playing position/next/pause (shots 16-17)"
         shell: bash
@@ -707,7 +975,7 @@ jobs:
           #   mini_* controls -> UP; nav rail -> DOWN; grid/search -> LEFT.
           lastfid=""
           stuck=0
-          for step in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          for step in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
             dump_ui
             FID=$(python3 -c "
           import re
@@ -1165,6 +1433,8 @@ jobs:
                    shot-11-google-oauth.png shot-12-callback.png \
                    shot-14-collapsed-sidebar.png \
                    shot-15-songs-miniplayer.png shot-16-nowplaying-playing.png \
+                   shot-21-songs-cards.png shot-22-card-focused.png \
+                   shot-23-dot-focused.png shot-24-options-menu.png \
                    shot-17-nowplaying-paused.png shot-18-buffering.png \
                    shot-18b-playback-error.png shot-19-queue-preview.png \
                    shot-20-dpad-focused-controls.png; do

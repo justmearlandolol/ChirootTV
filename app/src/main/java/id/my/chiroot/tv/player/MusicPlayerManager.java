@@ -116,11 +116,35 @@ public final class MusicPlayerManager {
 
     // --- playback commands ----------------------------------------------
 
+    private long lastPlayAtMs;
+    private String lastPlaySongId;
+
     /** Play {@code song}; {@code context} becomes the queue (null = single). */
     public void play(Song song, @Nullable List<Song> context) {
         if (song == null) {
             return;
         }
+        // Card-ENTER refinement: debounce accidental double activations and
+        // never issue a duplicate start for the already-active track.
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (song.id.equals(lastPlaySongId) && now - lastPlayAtMs < 700) {
+            return;
+        }
+        if (song.id.equals(last.trackId)) {
+            if (last.status == PlaybackState.Status.PLAYING
+                    || last.status == PlaybackState.Status.BUFFERING) {
+                return; // already running — no duplicate request
+            }
+            if (last.status == PlaybackState.Status.PAUSED) {
+                lastPlaySongId = song.id;
+                lastPlayAtMs = now;
+                togglePlayPause(); // resume the paused track
+                return;
+            }
+            // ENDED / ERROR / IDLE → fall through and (re)start.
+        }
+        lastPlaySongId = song.id;
+        lastPlayAtMs = now;
         List<Song> source = (context == null || context.isEmpty())
                 ? Collections.singletonList(song) : context;
         // Queue and Media3 timeline must stay identical → drop unplayable.

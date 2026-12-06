@@ -93,7 +93,19 @@ public class SongsFragment extends Fragment {
 
         // 0 = match_parent: cards fill each grid cell; SpaceItemDecoration
         // provides consistent 14dp gaps (owner: 12–16dp, keep it dense).
-        adapter = new SongAdapter(this::onSongClick, 0);
+        // Milestone D refinement: card = play now, ⋮ = options sheet.
+        adapter = new SongAdapter(new SongAdapter.Listener() {
+            @Override
+            public void onSongPlay(Song song) {
+                playNow(song);
+            }
+
+            @Override
+            public void onSongMenu(Song song) {
+                SongActions.show(SongsFragment.this, song, null, null, null,
+                        adapter == null ? null : adapter.songs());
+            }
+        }, 0);
         RecyclerView grid = view.findViewById(R.id.songs_grid);
         grid.setLayoutManager(new GridLayoutManager(requireContext(), 4));
         grid.addItemDecoration(SpaceItemDecoration.grid(dp(14), 4));
@@ -145,9 +157,10 @@ public class SongsFragment extends Fragment {
         load(true);
     }
 
-    private void onSongClick(Song song) {
-        SongActions.show(this, song, null, null, null,
-                adapter == null ? null : adapter.songs());
+    /** Card ENTER — immediate playback with this list as the queue. */
+    private void playNow(Song song) {
+        id.my.chiroot.tv.player.MusicPlayerManager.get(requireContext())
+                .play(song, adapter == null ? null : adapter.songs());
     }
 
     private void openSearch() {

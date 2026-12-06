@@ -82,6 +82,7 @@ public class MainActivity extends AppCompatActivity {
                 android.util.Log.d("PlaybackTick",
                         "pos=" + (st.positionMs / 1000)
                                 + " status=" + st.status
+                                + " qsize=" + st.queueSize
                                 + " title=" + st.title);
             }
             renderMini(st);

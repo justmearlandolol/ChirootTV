@@ -161,6 +161,7 @@
     <string name="action_play">Putar</string>
     <string name="action_play_next">Putar berikutnya</string>
     <string name="action_add_queue">Tambah ke antrean</string>
+    <string name="action_more">Menu lagu</string>
     <string name="playback_idle">Belum ada lagu yang diputar.</string>
     <string name="playback_error_no_audio">Lagu ini tidak punya file audio.</string>
     <string name="playback_error_network">Koneksi terputus — periksa jaringan TV, lalu coba lagi.</string>

@@ -84,6 +84,7 @@ public class NowPlayingActivity extends AppCompatActivity {
                 android.util.Log.d("PlaybackTick",
                         "pos=" + (st.positionMs / 1000)
                                 + " status=" + st.status
+                                + " qsize=" + st.queueSize
                                 + " title=" + st.title);
             }
             tick.postDelayed(this, 500);

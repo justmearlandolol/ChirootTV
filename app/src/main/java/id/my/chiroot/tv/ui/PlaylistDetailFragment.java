@@ -64,10 +64,25 @@ public class PlaylistDetailFragment extends Fragment {
         state = view.findViewById(R.id.pl_detail_state);
         deleteBtn = view.findViewById(R.id.pl_detail_delete);
 
-        adapter = new TrackAdapter((item, position) -> {
-            if (item != null && item.song != null) {
-                SongActions.show(this, item.song, item, current, this::load,
-                        adapter == null ? null : adapter.songs());
+        // Milestone D refinement: row = play now, ⋮ = options sheet.
+        adapter = new TrackAdapter(new TrackAdapter.Listener() {
+            @Override
+            public void onTrackPlay(Playlist.Item item, int position) {
+                if (item != null && item.song != null) {
+                    id.my.chiroot.tv.player.MusicPlayerManager
+                            .get(requireContext())
+                            .play(item.song,
+                                    adapter == null ? null : adapter.songs());
+                }
+            }
+
+            @Override
+            public void onTrackMenu(Playlist.Item item, int position) {
+                if (item != null && item.song != null) {
+                    SongActions.show(PlaylistDetailFragment.this, item.song,
+                            item, current, PlaylistDetailFragment.this::load,
+                            adapter == null ? null : adapter.songs());
+                }
             }
         });
         RecyclerView tracks = view.findViewById(R.id.pl_detail_tracks);
