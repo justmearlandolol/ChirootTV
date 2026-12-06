@@ -165,6 +165,77 @@ Notes for the tester:
 
 ---
 
-**Next step: owner runs the checklist (APK link above) → reports results →
-this report is updated with the sign-off table → Phase C approval → only
-then Milestone D (Media3 playback & Now Playing).**
+## 9. Physical-TV "Open disabled" launch bug — root cause & fix
+
+**Status: root cause fixed and proven on emulator + APK; final confirmation
+= owner re-install on the physical TV (pending).**
+
+### Root cause
+
+`SplashActivity`'s intent-filter declared **only**
+`android.intent.category.LEANBACK_LAUNCHER`. Android TV's Apps manager
+"Open" button resolves the launch intent with
+`PackageManager.getLaunchIntentForPackage()`, which matches
+`ACTION_MAIN + CATEGORY_LAUNCHER` **only** — no match → `null` → greyed-out
+Open button. TV home (leanback) would have resolved it, but the Apps-manager
+path never could. (Confirmed by symptom + fixed by adding the missing
+category, verified in the built APK below.)
+
+### Exact manifest change (`app/src/main/AndroidManifest.xml`)
+
+One activity, **two** intent-filters (categories inside a single filter are
+AND-ed, so they must be separate filters):
+
+```xml
+<intent-filter>
+    <action android:name="android.intent.action.MAIN" />
+    <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+</intent-filter>
+<intent-filter>
+    <action android:name="android.intent.action.MAIN" />
+    <category android:name="android.intent.category.LAUNCHER" />
+</intent-filter>
+```
+
+Also: `versionCode 1 → 2`, `versionName "1.0.0-mvp1" → "1.0.0-mvp2"`.
+Package id `id.my.chiroot.tv`, Supabase config, schema — untouched.
+
+### APK inspection evidence [AUTO] (run `47602696629`, aapt2 on final APK)
+
+```
+package: name='id.my.chiroot.tv' versionCode='2' versionName='1.0.0-mvp2' …
+launchable-activity: name='id.my.chiroot.tv.ui.SplashActivity'  label='' icon=''
+leanback-launchable-activity: name='id.my.chiroot.tv.ui.SplashActivity' …
+manifest categories: LEANBACK_LAUNCHER=1 LAUNCHER=1
+ASSERT OK: package id.my.chiroot.tv + launchable SplashActivity
+```
+
+### Emulator launcher-path test [AUTO] (same run)
+
+```
+resolve LAUNCHER      -> id.my.chiroot.tv/.ui.SplashActivity   (asserted, else fail)
+resolve LEANBACK      -> id.my.chiroot.tv/.ui.SplashActivity   (asserted, else fail)
+monkey -c android.intent.category.LAUNCHER 1 → "monkey LAUNCHER launch issued"
+logcat Displayed SplashActivity → splash drawn; shot-1 captured via this path
+```
+
+So the app now starts **through the launcher intent** (not an explicit
+`am start -n`), which is exactly what the TV's Open button does. D-pad after
+launch remains covered by shot-3 (focus ring).
+
+### New APK
+
+- `https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk`
+  — **5,888,320 B, versionCode 2 / 1.0.0-mvp2** (run `47602696629`), also as
+  artifact `ChirootTV-debug-apk` on that run.
+
+**Pending:** owner installs `1.0.0-mvp2` on the physical TV → Open enabled →
+app launches. Until the owner confirms on-device, this bug is *fixed in
+build, awaiting physical-TV verification*.
+
+---
+
+**Next step: owner runs the checklist (APK link above) + retests TV Open with
+`1.0.0-mvp2` → reports results → this report is updated with the sign-off
+table → Phase C approval → only then Milestone D (Media3 playback & Now
+Playing).**
