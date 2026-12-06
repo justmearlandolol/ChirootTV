@@ -707,12 +707,29 @@ jobs:
           timeout 15 "$ADB_BIN" shell input keyevent 21
           sleep 0.5
           for i in 1 2 3 4 5 6; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.3; done
-          FOCUS=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
-          echo "::notice::S2 focus-before-open: $FOCUS"
-          case "$FOCUS" in
-            *mini_open*) ;;
-            *) echo "::error::S2 focus not on mini_open: $FOCUS"; exit 1 ;;
-          esac
+          dump_ui
+          python3 - <<'PY'
+          import re, sys
+          def fail(msg):
+              print(f'::error::S2 focus: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if not x.strip():
+                  fail('empty dump while locating mini_open')
+              focused = []
+              for t in re.finditer(r'<node[^>]*>', x):
+                  g = t.group(0)
+                  if 'focused="true"' in g:
+                      mm = re.search(r'resource-id="([^"]*)"', g)
+                      focused.append(mm.group(1) if mm else '?')
+              if not focused or not focused[0].endswith('/mini_open'):
+                  fail(f'focus not on mini_open: {focused!r}')
+              print('::notice::S2: focus=mini_open')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
+          PY
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 2
           dump_ui
