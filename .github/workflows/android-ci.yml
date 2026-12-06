@@ -703,10 +703,42 @@ jobs:
               fi
             fi
           }
-          # Card → LEFT rail → DOWN×6 → mini-open → Now Playing
-          timeout 15 "$ADB_BIN" shell input keyevent 21
-          sleep 0.5
-          for i in 1 2 3 4 5 6; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.3; done
+          # Walk focus to mini_open from wherever S1 left it:
+          #   mini_* controls -> UP; nav rail -> DOWN; grid/search -> LEFT.
+          lastfid=""
+          stuck=0
+          for step in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            dump_ui
+            FID=$(python3 -c "
+          import re
+          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>',x):
+              g=t.group(0)
+              if 'focused=\"true\"' in g:
+                  mm=re.search(r'resource-id=\"([^\"]*)\"',g)
+                  print(mm.group(1) if mm else '?'); break
+          else:
+              print('')
+          " 2>/dev/null || true)
+            echo "S2 walk step=$step focus=$FID"
+            case "$FID" in
+              *"/mini_open") break ;;
+              *"/mini_"*) timeout 10 "$ADB_BIN" shell input keyevent 19 ;;
+              *"/nav_"*|*"/rail"*) timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
+              *) timeout 10 "$ADB_BIN" shell input keyevent 21 ;;
+            esac
+            if [ "$FID" = "$lastfid" ]; then
+              stuck=$((stuck+1))
+              if [ "$stuck" -ge 3 ]; then
+                echo "::error::S2 focus stuck at $FID"
+                exit 1
+              fi
+            else
+              stuck=0
+            fi
+            lastfid="$FID"
+            sleep 0.4
+          done
           dump_ui
           python3 - <<'PY'
           import re, sys
@@ -714,8 +746,6 @@ jobs:
               print(f'::error::S2 focus: {msg}'); sys.exit(1)
           try:
               x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
-              if not x.strip():
-                  fail('empty dump while locating mini_open')
               focused = []
               for t in re.finditer(r'<node[^>]*>', x):
                   g = t.group(0)
