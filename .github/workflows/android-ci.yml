@@ -1061,9 +1061,27 @@ jobs:
             exit 1
           fi
           echo "::notice::S1: menu Putar switched song -> '$T_NEW'"
-          # sheet dismissed; land on that card for the Now Playing step
-          timeout 15 "$ADB_BIN" shell input keyevent 21
-          sleep 0.4
+
+          # Crash regression: opening playlist detail during active playback
+          # must not terminate MainActivity or recreate/stop the player.
+          PL_POS0=$(tick_pos)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity \
+            --es open_playlist 4d10063f-a43d-44d2-9620-20ef4625f6eb
+          sleep 3
+          PL_WIN=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+          PL_STATUS=$(tick_status)
+          PL_POS1=$(tick_pos)
+          echo "playlist-while-playing: pos $PL_POS0 -> $PL_POS1 status=$PL_STATUS focus=$PL_WIN"
+          case "$PL_WIN" in
+            *MainActivity*) ;;
+            *) echo "::error::playlist navigation left MainActivity: $PL_WIN"; exit 1 ;;
+          esac
+          if [ "$PL_STATUS" != "PLAYING" ] || [ -z "$PL_POS0" ] || [ -z "$PL_POS1" ] \
+              || [ "$PL_POS1" -le "$PL_POS0" ]; then
+            echo "::error::opening playlist interrupted playback (pos $PL_POS0->$PL_POS1 status $PL_STATUS)"
+            exit 1
+          fi
+          echo "::notice::S1: playlist navigation preserved playback"
 
       - name: "Playback: Now Playing position/next/pause (shots 16-17)"
         shell: bash

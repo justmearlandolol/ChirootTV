@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stable app resource key for CoverLoader request identity. -->
+    <item name="cover_loader_request_url" type="id" />
+</resources>
