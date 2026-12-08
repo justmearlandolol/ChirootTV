@@ -25,8 +25,8 @@ public final class Playlist {
     public final String updatedAt;
     /**
      * Sorted track rows (position → added_at → id). Entries with a null
-     * {@link Item#song} are unavailable placeholders (RLS-hidden songs) —
-     * they keep their position so counts and order stay stable.
+     * {@link Item#song} are unavailable placeholders (missing/unembedded
+     * songs) — they keep their position so counts and order stay stable.
      */
     public final List<Item> items;
 
@@ -81,8 +81,8 @@ public final class Playlist {
                 if (row == null) {
                     continue;
                 }
-                // Keep entries whose song embed is null (RLS-hidden or
-                // unavailable) as unavailable placeholders instead of
+                // Keep entries whose song embed is null as unavailable
+                // placeholders instead of
                 // silently dropping them — dropping shifts every later
                 // index and makes phone/TV counts disagree. The row
                 // itself (id/position) is still authoritative.

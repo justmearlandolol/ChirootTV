@@ -86,6 +86,57 @@ public class PlaylistModelTest {
     }
 
     @Test
+    public void fromJson_addDeleteAndRefresh_preserveOtherEntryOrder()
+            throws Exception {
+        // E.1 Bug 1: adding an entry and later deleting a different entry
+        // must not reorder the entries that remain, even if the next wire
+        // response is shuffled and positions have a gap.
+        String first = item("entry-1", 1, "First").toString();
+        String second = item("entry-2", 2, "Second").toString();
+        String added = item("entry-3", 3, "Added").toString();
+        Playlist afterAdd = Playlist.fromJson(new JSONObject(
+                "{\"id\":\"p-add-delete\",\"visibility\":\"public\","
+                        + "\"playlist_items\":[" + second + "," + added + "," + first + "]}"));
+        assertEquals(3, afterAdd.trackCount());
+        assertEquals("entry-1", afterAdd.items.get(0).id);
+        assertEquals("entry-2", afterAdd.items.get(1).id);
+        assertEquals("entry-3", afterAdd.items.get(2).id);
+
+        // Simulated successful server refresh after only entry-2 is deleted.
+        Playlist afterDeleteRefresh = Playlist.fromJson(new JSONObject(
+                "{\"id\":\"p-add-delete\",\"visibility\":\"public\","
+                        + "\"playlist_items\":[" + added + "," + first + "]}"));
+        assertEquals(2, afterDeleteRefresh.trackCount());
+        assertEquals("entry-1", afterDeleteRefresh.items.get(0).id);
+        assertEquals("entry-3", afterDeleteRefresh.items.get(1).id);
+    }
+
+    @Test
+    public void fromJson_phoneTvEntryIdsAndCounts_matchWhenSongMetadataMissing()
+            throws Exception {
+        // E.1 Bug 3: the TV response can have a null song embed. It must
+        // retain the same playlist entry IDs/count/order as an owner/phone
+        // response rather than locally dropping the missing metadata row.
+        String first = item("entry-1", 1, "First").toString();
+        String third = item("entry-3", 3, "Third").toString();
+        String unavailable = "{\"id\":\"entry-2\",\"position\":2,"
+                + "\"added_at\":\"2026-01-02T00:00:00Z\",\"song_id\":\"song2\"}";
+        String available = item("entry-2", 2, "Second").toString();
+        Playlist phone = Playlist.fromJson(new JSONObject(
+                "{\"id\":\"p-sync\",\"visibility\":\"public\","
+                        + "\"playlist_items\":[" + first + "," + available + "," + third + "]}"));
+        Playlist tv = Playlist.fromJson(new JSONObject(
+                "{\"id\":\"p-sync\",\"visibility\":\"public\","
+                        + "\"playlist_items\":[" + third + "," + unavailable + "," + first + "]}"));
+        assertEquals(phone.trackCount(), tv.trackCount());
+        for (int i = 0; i < phone.items.size(); i++) {
+            assertEquals(phone.items.get(i).id, tv.items.get(i).id);
+        }
+        assertEquals(null, tv.items.get(1).song);
+        assertEquals("entry-3", tv.items.get(2).id);
+    }
+
+    @Test
     public void fromJson_equalPositions_tiebreakByAddedAtThenId()
             throws Exception {
         // Defensive: DB enforces UNIQUE(playlist_id, position), but

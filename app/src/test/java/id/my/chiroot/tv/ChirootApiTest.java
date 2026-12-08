@@ -91,6 +91,16 @@ public class ChirootApiTest {
     }
 
     @Test
+    public void playlistDetail_hasNoClientSideItemLimitOrOffset() {
+        // E.1 Bug 3: playlist detail is a single embedded graph request;
+        // never truncate it with a phone/TV-specific page limit or offset.
+        // There is no client paging accumulator to duplicate or omit rows.
+        String q = ChirootApi.playlistDetailQuery("pl-9");
+        assertTrue(!q.contains("&limit="));
+        assertTrue(!q.contains("&offset="));
+    }
+
+    @Test
     public void plSelect_embedsPlaylistItemsSongsGraph() {
         // E.1 Bug 2: playlist_items.id MUST be selected — deletion and
         // stable row identity depend on it.
