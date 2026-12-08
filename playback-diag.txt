@@ -1,8 +1,8 @@
-=== diag 2c8a6f20ab0601fc1c93d4adebdafe105c4bbdca 2026-12-08T06:23:20Z ===
+=== diag 9d6fd8fef9a98f1dccfa77ff09b462f8225aaa46 2026-12-08T06:24:04Z ===
 --- focus ---
-  mCurrentFocus=Window{64c5b1a u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.QueueActivity}
-  mFocusedApp=AppWindowToken{4077e00 token=Token{2165c83 ActivityRecord{ae16732 u0 id.my.chiroot.tv/.ui.QueueActivity t9}}}
-    mFocusedApp=Token{2165c83 ActivityRecord{ae16732 u0 id.my.chiroot.tv/.ui.QueueActivity t9}}
+  mCurrentFocus=Window{54fb582 u0 id.my.chiroot.tv/id.my.chiroot.tv.ui.QueueActivity}
+  mFocusedApp=AppWindowToken{b2073cb token=Token{243ae9a ActivityRecord{bbce745 u0 id.my.chiroot.tv/.ui.QueueActivity t9}}}
+    mFocusedApp=Token{243ae9a ActivityRecord{bbce745 u0 id.my.chiroot.tv/.ui.QueueActivity t9}}
 --- uiautomator ---
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="1"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="id.my.chiroot.tv:id/action_bar_root" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1920,1080]"><node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[48,48][1872,129]"><node index="0" text="Antrean" resource-id="id.my.chiroot.tv:id/queue_title" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[48,48][1388,129]" /><node index="1" text="Antrean 17/23" resource-id="id.my.chiroot.tv:id/queue_summary" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[1388,68][1581,109]" /><node index="2" text="Tutup antrean" resource-id="id.my.chiroot.tv:id/queue_close" class="android.widget.TextView" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[1613,48][1872,129]" /></node><node index="1" text="" resource-id="" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[48,165][1872,1032]"><node index="0" text="" resource-id="id.my.chiroot.tv:id/queue_actions" class="android.widget.LinearLayout" package="id.my.chiroot.tv" content-desc="" checkable="false" checked="false" clickable="false
 --- dumperr ---
@@ -12,180 +12,180 @@ png bytes: 174933
 --- service records ---
 ACTIVITY MANAGER SERVICES (dumpsys activity services)
   User 0 active services:
-  * ServiceRecord{5fb8b u0 id.my.chiroot.tv/.player.PlaybackService}
+  * ServiceRecord{2937efe u0 id.my.chiroot.tv/.player.PlaybackService}
     intent={act=androidx.media3.session.MediaSessionService cmp=id.my.chiroot.tv/.player.PlaybackService}
     packageName=id.my.chiroot.tv
     processName=id.my.chiroot.tv
-    baseDir=/data/app/id.my.chiroot.tv-qJ2FjPYnyIdse3u7VqgwqA==/base.apk
+    baseDir=/data/app/id.my.chiroot.tv-8tsC_kJr4VHkstbrrMKQZg==/base.apk
     dataDir=/data/user/0/id.my.chiroot.tv
-    app=ProcessRecord{603c7c 7671:id.my.chiroot.tv/u0a146}
+    app=ProcessRecord{6033d03 7632:id.my.chiroot.tv/u0a146}
     isForeground=true foregroundId=1001 foregroundNoti=Notification(channel=default_channel_id pri=0 contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 category=transport groupKey=media3_group_key actions=3 vis=PUBLIC)
-    createTime=-3m4s230ms startingBgTimeout=--
-    lastActivity=-9s347ms restartTime=-3m4s230ms createdFromFg=true
-    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=56
+    createTime=-3m1s230ms startingBgTimeout=--
+    lastActivity=-9s36ms restartTime=-3m1s230ms createdFromFg=true
+    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=58
     Bindings:
-    * IntentBindRecord{281beca CREATE}:
+    * IntentBindRecord{5648332 CREATE}:
       intent={act=androidx.media3.session.MediaSessionService cmp=id.my.chiroot.tv/.player.PlaybackService}
-      binder=android.os.BinderProxy@39bf83b
+      binder=android.os.BinderProxy@6714883
       requested=true received=true hasBound=true doRebind=false
-      * Client AppBindRecord{7acdb58 ProcessRecord{603c7c 7671:id.my.chiroot.tv/u0a146}}
+      * Client AppBindRecord{aa5fa00 ProcessRecord{6033d03 7632:id.my.chiroot.tv/u0a146}}
         Per-process Connections:
-          ConnectionRecord{e2f7d5a u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@f4fb905}
+          ConnectionRecord{fc9eab9 u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@f4a1480}
     All Connections:
-      ConnectionRecord{e2f7d5a u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@f4fb905}
+      ConnectionRecord{fc9eab9 u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@f4a1480}
 
   Connection bindings to services:
-  * ConnectionRecord{e2f7d5a u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@f4fb905}
-    binding=AppBindRecord{7acdb58 id.my.chiroot.tv/.player.PlaybackService:id.my.chiroot.tv}
-    conn=android.os.BinderProxy@f4fb905 flags=0x1001
+  * ConnectionRecord{fc9eab9 u0 CR CAPS id.my.chiroot.tv/.player.PlaybackService:@f4a1480}
+    binding=AppBindRecord{aa5fa00 id.my.chiroot.tv/.player.PlaybackService:id.my.chiroot.tv}
+    conn=android.os.BinderProxy@f4a1480 flags=0x1001
 --- app/media3 logcat ---
-12-08 06:22:05.497  7671  7671 D PlaybackTick: pos=100 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:05.999  7671  7671 D PlaybackTick: pos=100 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:06.499  7671  7671 D PlaybackTick: pos=101 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:07.001  7671  7671 D PlaybackTick: pos=101 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:07.503  7671  7671 D PlaybackTick: pos=102 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:08.005  7671  7671 D PlaybackTick: pos=102 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:08.508  7671  7671 D PlaybackTick: pos=103 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:09.010  7671  7671 D PlaybackTick: pos=103 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:09.547  7671  7671 D PlaybackTick: pos=133 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:10.048  7671  7671 D PlaybackTick: pos=148 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:10.547  7671  7671 D PlaybackTick: pos=177 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:11.047  7671  7671 D PlaybackTick: pos=192 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:11.568  7671  7671 D PlaybackTick: pos=221 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:12.080  7671  7671 D PlaybackTick: pos=250 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:12.582  7671  7671 D PlaybackTick: pos=279 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:13.112  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:13.613  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:14.112  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:14.614  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:15.116  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:15.616  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:16.110  7671  8348 E ExoPlayerImplInternal: Playback error
-12-08 06:22:16.110  7671  8348 E ExoPlayerImplInternal:   UnknownHostException (no network)
-12-08 06:22:16.116  7671  7671 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:16.119  7671  7671 E MusicPlayerManager: player error code=2001 msg=Source error
-12-08 06:22:16.617  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:18.622  7671  7671 I chatty  : uid=10146(id.my.chiroot.tv) identical 4 lines
-12-08 06:22:19.123  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:19.243  7671  8348 E ExoPlayerImplInternal: Playback error
-12-08 06:22:19.243  7671  8348 E ExoPlayerImplInternal:   UnknownHostException (no network)
-12-08 06:22:19.245  7671  7671 E MusicPlayerManager: player error code=2001 msg=Source error
-12-08 06:22:19.624  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:20.125  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:21.629  7671  7671 I chatty  : uid=10146(id.my.chiroot.tv) identical 3 lines
-12-08 06:22:22.130  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:22.268  7671  8348 E ExoPlayerImplInternal: Playback error
-12-08 06:22:22.268  7671  8348 E ExoPlayerImplInternal:   UnknownHostException (no network)
-12-08 06:22:22.270  7671  7671 E MusicPlayerManager: player error code=2001 msg=Source error
-12-08 06:22:22.634  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:23.135  7671  7671 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
-12-08 06:22:23.636  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:24.137  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:24.644  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:25.145  7671  7671 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:25.647  7671  7671 D PlaybackTick: pos=0 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:26.148  7671  7671 D PlaybackTick: pos=0 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:26.650  7671  7671 D PlaybackTick: pos=1 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:27.151  7671  7671 D PlaybackTick: pos=1 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:27.653  7671  7671 D PlaybackTick: pos=2 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:28.154  7671  7671 D PlaybackTick: pos=2 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:28.655  7671  7671 D PlaybackTick: pos=3 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:29.157  7671  7671 D PlaybackTick: pos=3 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:29.658  7671  7671 D PlaybackTick: pos=4 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:30.159  7671  7671 D PlaybackTick: pos=4 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:30.661  7671  7671 D PlaybackTick: pos=5 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:31.163  7671  7671 D PlaybackTick: pos=5 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:31.663  7671  7671 D PlaybackTick: pos=6 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:32.165  7671  7671 D PlaybackTick: pos=6 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:32.666  7671  7671 D PlaybackTick: pos=7 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:33.167  7671  7671 D PlaybackTick: pos=7 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:33.668  7671  7671 D PlaybackTick: pos=8 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:34.169  7671  7671 D PlaybackTick: pos=8 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:34.670  7671  7671 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:34.745  1984  2001 I ActivityTaskManager: START u0 {cmp=id.my.chiroot.tv/.ui.QueueActivity} from uid 10146
-12-08 06:22:34.814  7671  7671 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:35.230  7671  7671 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:35.328  7671  7671 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:35.829  7671  7671 D PlaybackTick: pos=10 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:36.331  7671  7671 D PlaybackTick: pos=10 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:36.719  7671  7671 D PlaybackTick: pos=11 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:36.832  7671  7671 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
-12-08 06:22:37.221  7671  7671 D PlaybackTick: pos=11 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:37.755  7671  7671 D PlaybackTick: pos=12 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:37.774  7671  7671 D PlaybackTick: pos=12 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:38.755  7671  7671 D PlaybackTick: pos=13 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:39.756  7671  7671 D PlaybackTick: pos=14 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:40.757  7671  7671 D PlaybackTick: pos=15 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:41.758  7671  7671 D PlaybackTick: pos=16 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:42.758  7671  7671 D PlaybackTick: pos=17 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:43.759  7671  7671 D PlaybackTick: pos=18 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:44.760  7671  7671 D PlaybackTick: pos=19 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:45.762  7671  7671 D PlaybackTick: pos=20 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:46.763  7671  7671 D PlaybackTick: pos=21 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:47.764  7671  7671 D PlaybackTick: pos=22 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:48.766  7671  7671 D PlaybackTick: pos=23 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:49.767  7671  7671 D PlaybackTick: pos=24 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:50.157  1984  3075 I ActivityTaskManager: START u0 {cmp=id.my.chiroot.tv/.ui.QueueActivity} from uid 10146
-12-08 06:22:50.248  7671  7671 D PlaybackTick: pos=24 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:50.372  7671  7698 I chatty  : uid=10146(id.my.chiroot.tv) RenderThread identical 1 line
-12-08 06:22:50.751  7671  7671 D PlaybackTick: pos=25 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:50.768  7671  7671 D PlaybackTick: pos=25 status=PLAYING qsize=24 title=Impostor Syndrome
-12-08 06:22:51.253  7671  7671 D PlaybackTick: pos=25 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:51.754  7671  7671 D PlaybackTick: pos=26 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:52.254  7671  7671 D PlaybackTick: pos=26 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:52.755  7671  7671 D PlaybackTick: pos=27 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:53.255  7671  7671 D PlaybackTick: pos=27 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:53.757  7671  7671 D PlaybackTick: pos=28 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:54.257  7671  7671 D PlaybackTick: pos=28 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:54.757  7671  7671 D PlaybackTick: pos=29 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:55.259  7671  7671 D PlaybackTick: pos=29 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:55.759  7671  7671 D PlaybackTick: pos=30 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:56.263  7671  7671 D PlaybackTick: pos=30 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:56.764  7671  7671 D PlaybackTick: pos=31 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:57.265  7671  7671 D PlaybackTick: pos=31 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:57.766  7671  7671 D PlaybackTick: pos=32 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:58.266  7671  7671 D PlaybackTick: pos=32 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:58.767  7671  7671 D PlaybackTick: pos=33 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:59.266  7671  7671 D PlaybackTick: pos=33 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:22:59.767  7671  7671 D PlaybackTick: pos=34 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:00.278  7671  7671 D PlaybackTick: pos=34 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:00.779  7671  7671 D PlaybackTick: pos=35 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:01.285  7671  7671 D PlaybackTick: pos=35 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:01.786  7671  7671 D PlaybackTick: pos=36 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:02.287  7671  7671 D PlaybackTick: pos=36 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:02.788  7671  7671 D PlaybackTick: pos=37 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:03.288  7671  7671 D PlaybackTick: pos=37 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:03.789  7671  7671 D PlaybackTick: pos=38 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:04.290  7671  7671 D PlaybackTick: pos=38 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:04.791  7671  7671 D PlaybackTick: pos=39 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:05.292  7671  7671 D PlaybackTick: pos=39 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:05.793  7671  7671 D PlaybackTick: pos=40 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:06.293  7671  7671 D PlaybackTick: pos=40 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:06.792  7671  7671 D PlaybackTick: pos=41 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:07.292  7671  7671 D PlaybackTick: pos=41 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:07.793  7671  7671 D PlaybackTick: pos=42 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:08.294  7671  7671 D PlaybackTick: pos=42 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:08.794  7671  7671 D PlaybackTick: pos=43 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:09.296  7671  7671 D PlaybackTick: pos=43 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:09.798  7671  7671 D PlaybackTick: pos=44 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
-12-08 06:23:09.989  7671  7671 E MusicPlayerManager: timeline desync controller=24 queue=23 — rebuilding from QueueManager
-12-08 06:23:10.394  7671  7671 D PlaybackTick: pos=44 status=BUFFERING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:10.895  7671  7671 D PlaybackTick: pos=44 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:11.396  7671  7671 D PlaybackTick: pos=45 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:11.897  7671  7671 D PlaybackTick: pos=45 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:12.397  7671  7671 D PlaybackTick: pos=46 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:12.898  7671  7671 D PlaybackTick: pos=46 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:13.399  7671  7671 D PlaybackTick: pos=47 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:13.899  7671  7671 D PlaybackTick: pos=47 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:14.400  7671  7671 D PlaybackTick: pos=48 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:14.900  7671  7671 D PlaybackTick: pos=48 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:15.400  7671  7671 D PlaybackTick: pos=49 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:15.901  7671  7671 D PlaybackTick: pos=49 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:16.402  7671  7671 D PlaybackTick: pos=50 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:16.903  7671  7671 D PlaybackTick: pos=50 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:17.403  7671  7671 D PlaybackTick: pos=51 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:17.904  7671  7671 D PlaybackTick: pos=51 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:18.405  7671  7671 D PlaybackTick: pos=52 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:18.906  7671  7671 D PlaybackTick: pos=52 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:19.407  7671  7671 D PlaybackTick: pos=53 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
-12-08 06:23:19.908  7671  7671 D PlaybackTick: pos=53 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:22:51.264  7632  7632 D PlaybackTick: pos=97 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:51.458  7632  7632 D PlaybackTick: pos=97 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:51.776  7632  7632 D PlaybackTick: pos=98 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:52.277  7632  7632 D PlaybackTick: pos=98 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:52.779  7632  7632 D PlaybackTick: pos=99 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:53.280  7632  7632 D PlaybackTick: pos=99 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:53.781  7632  7632 D PlaybackTick: pos=100 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:54.282  7632  7632 D PlaybackTick: pos=100 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:54.783  7632  7632 D PlaybackTick: pos=101 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:55.284  7632  7632 D PlaybackTick: pos=101 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:55.817  7632  7632 D PlaybackTick: pos=102 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:56.344  7632  7632 D PlaybackTick: pos=116 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:56.849  7632  7632 D PlaybackTick: pos=131 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:57.436  7632  7632 D PlaybackTick: pos=161 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:57.941  7632  7632 D PlaybackTick: pos=190 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:58.441  7632  7632 D PlaybackTick: pos=204 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:58.952  7632  7632 D PlaybackTick: pos=233 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:59.456  7632  7632 D PlaybackTick: pos=262 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:22:59.957  7632  7632 D PlaybackTick: pos=277 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:00.457  7632  7632 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:00.957  7632  7632 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:01.457  7632  7632 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:01.960  7632  7632 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:02.460  7632  7632 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:02.961  7632  7632 D PlaybackTick: pos=294 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:03.267  7632  8313 E ExoPlayerImplInternal: Playback error
+12-08 06:23:03.267  7632  8313 E ExoPlayerImplInternal:   UnknownHostException (no network)
+12-08 06:23:03.277  7632  7632 E MusicPlayerManager: player error code=2001 msg=Source error
+12-08 06:23:03.462  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:03.963  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:05.465  7632  7632 I chatty  : uid=10146(id.my.chiroot.tv) identical 3 lines
+12-08 06:23:05.966  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:06.311  7632  8313 E ExoPlayerImplInternal: Playback error
+12-08 06:23:06.311  7632  8313 E ExoPlayerImplInternal:   UnknownHostException (no network)
+12-08 06:23:06.313  7632  7632 E MusicPlayerManager: player error code=2001 msg=Source error
+12-08 06:23:06.467  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:06.967  7632  7632 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
+12-08 06:23:07.468  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:07.969  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:08.470  7632  7632 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
+12-08 06:23:08.971  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:09.325  7632  8313 E ExoPlayerImplInternal: Playback error
+12-08 06:23:09.325  7632  8313 E ExoPlayerImplInternal:   UnknownHostException (no network)
+12-08 06:23:09.327  7632  7632 E MusicPlayerManager: player error code=2001 msg=Source error
+12-08 06:23:09.474  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:10.476  7632  7632 I chatty  : uid=10146(id.my.chiroot.tv) identical 2 lines
+12-08 06:23:10.977  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:11.478  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:11.984  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:12.499  7632  7632 D PlaybackTick: pos=0 status=BUFFERING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:13.000  7632  7632 D PlaybackTick: pos=0 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:13.501  7632  7632 D PlaybackTick: pos=1 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:14.002  7632  7632 D PlaybackTick: pos=1 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:14.503  7632  7632 D PlaybackTick: pos=2 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:15.004  7632  7632 I chatty  : uid=10146(id.my.chiroot.tv) identical 1 line
+12-08 06:23:15.504  7632  7632 D PlaybackTick: pos=2 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:16.005  7632  7632 D PlaybackTick: pos=3 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:16.506  7632  7632 D PlaybackTick: pos=3 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:17.007  7632  7632 D PlaybackTick: pos=4 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:17.508  7632  7632 D PlaybackTick: pos=4 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:18.009  7632  7632 D PlaybackTick: pos=5 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:18.510  7632  7632 D PlaybackTick: pos=5 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:19.011  7632  7632 D PlaybackTick: pos=6 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:19.511  7632  7632 D PlaybackTick: pos=6 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:19.729  1983  2281 I ActivityTaskManager: START u0 {cmp=id.my.chiroot.tv/.ui.QueueActivity} from uid 10146
+12-08 06:23:19.784  7632  7632 D PlaybackTick: pos=7 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:19.879  7632  7655 I chatty  : uid=10146(id.my.chiroot.tv) RenderThread identical 1 line
+12-08 06:23:20.084  7632  7632 D PlaybackTick: pos=7 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:20.309  7632  7632 D PlaybackTick: pos=7 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:20.810  7632  7632 D PlaybackTick: pos=8 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:21.312  7632  7632 D PlaybackTick: pos=8 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:21.523  7632  7632 D PlaybackTick: pos=8 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:21.823  7632  7632 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:22.024  7632  7632 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:22.498  7632  7632 D PlaybackTick: pos=9 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:22.527  7632  7632 D PlaybackTick: pos=9 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:23.499  7632  7632 D PlaybackTick: pos=10 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:24.500  7632  7632 D PlaybackTick: pos=11 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:25.501  7632  7632 D PlaybackTick: pos=12 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:26.503  7632  7632 D PlaybackTick: pos=13 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:27.503  7632  7632 D PlaybackTick: pos=14 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:28.504  7632  7632 D PlaybackTick: pos=15 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:29.505  7632  7632 D PlaybackTick: pos=16 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:30.506  7632  7632 D PlaybackTick: pos=17 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:31.507  7632  7632 D PlaybackTick: pos=18 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:32.507  7632  7632 D PlaybackTick: pos=19 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:33.508  7632  7632 D PlaybackTick: pos=20 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:34.509  7632  7632 D PlaybackTick: pos=21 status=PLAYING qsize=24 title=Impostor Syndrome
+12-08 06:23:34.883  1983  5194 I ActivityTaskManager: START u0 {cmp=id.my.chiroot.tv/.ui.QueueActivity} from uid 10146
+12-08 06:23:34.933  7632  7632 D PlaybackTick: pos=22 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:35.020  7632  7655 I chatty  : uid=10146(id.my.chiroot.tv) RenderThread identical 1 line
+12-08 06:23:35.439  7632  7632 D PlaybackTick: pos=22 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:35.940  7632  7632 D PlaybackTick: pos=23 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:36.440  7632  7632 D PlaybackTick: pos=23 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:36.940  7632  7632 D PlaybackTick: pos=24 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:37.441  7632  7632 D PlaybackTick: pos=24 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:37.942  7632  7632 D PlaybackTick: pos=25 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:38.443  7632  7632 D PlaybackTick: pos=25 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:38.945  7632  7632 D PlaybackTick: pos=26 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:39.446  7632  7632 D PlaybackTick: pos=26 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:39.946  7632  7632 D PlaybackTick: pos=27 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:40.447  7632  7632 D PlaybackTick: pos=27 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:40.948  7632  7632 D PlaybackTick: pos=28 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:41.448  7632  7632 D PlaybackTick: pos=28 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:41.948  7632  7632 D PlaybackTick: pos=29 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:42.449  7632  7632 D PlaybackTick: pos=29 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:42.950  7632  7632 D PlaybackTick: pos=30 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:43.451  7632  7632 D PlaybackTick: pos=30 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:43.951  7632  7632 D PlaybackTick: pos=31 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:44.452  7632  7632 D PlaybackTick: pos=31 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:44.953  7632  7632 D PlaybackTick: pos=32 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:45.454  7632  7632 D PlaybackTick: pos=32 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:45.991  7632  7632 D PlaybackTick: pos=33 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:46.491  7632  7632 D PlaybackTick: pos=33 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:46.991  7632  7632 D PlaybackTick: pos=34 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:47.491  7632  7632 D PlaybackTick: pos=34 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:47.991  7632  7632 D PlaybackTick: pos=35 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:48.492  7632  7632 D PlaybackTick: pos=35 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:48.993  7632  7632 D PlaybackTick: pos=36 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:49.494  7632  7632 D PlaybackTick: pos=36 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:49.994  7632  7632 D PlaybackTick: pos=37 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:50.495  7632  7632 D PlaybackTick: pos=37 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:50.996  7632  7632 D PlaybackTick: pos=38 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:51.496  7632  7632 D PlaybackTick: pos=38 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:51.997  7632  7632 D PlaybackTick: pos=39 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:52.498  7632  7632 D PlaybackTick: pos=39 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:52.999  7632  7632 D PlaybackTick: pos=40 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:53.500  7632  7632 D PlaybackTick: pos=40 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:54.001  7632  7632 D PlaybackTick: pos=41 status=PLAYING cqsize=24 qsize=24 title=Impostor Syndrome
+12-08 06:23:54.457  7632  7632 E MusicPlayerManager: timeline desync controller=24 queue=23 — rebuilding from QueueManager
+12-08 06:23:54.520  7632  7632 D PlaybackTick: pos=41 status=BUFFERING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:55.032  7632  7632 D PlaybackTick: pos=41 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:55.533  7632  7632 D PlaybackTick: pos=42 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:56.034  7632  7632 D PlaybackTick: pos=42 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:56.535  7632  7632 D PlaybackTick: pos=43 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:57.036  7632  7632 D PlaybackTick: pos=43 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:57.536  7632  7632 D PlaybackTick: pos=44 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:58.036  7632  7632 D PlaybackTick: pos=44 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:58.536  7632  7632 D PlaybackTick: pos=45 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:59.037  7632  7632 D PlaybackTick: pos=45 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:23:59.546  7632  7632 D PlaybackTick: pos=46 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:00.046  7632  7632 D PlaybackTick: pos=46 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:00.547  7632  7632 D PlaybackTick: pos=47 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:01.048  7632  7632 D PlaybackTick: pos=47 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:01.548  7632  7632 D PlaybackTick: pos=48 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:02.049  7632  7632 D PlaybackTick: pos=48 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:02.549  7632  7632 D PlaybackTick: pos=49 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:03.050  7632  7632 D PlaybackTick: pos=49 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:03.551  7632  7632 D PlaybackTick: pos=50 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
+12-08 06:24:04.052  7632  7632 D PlaybackTick: pos=50 status=PLAYING cqsize=23 qsize=23 title=Impostor Syndrome
