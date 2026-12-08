@@ -1755,11 +1755,16 @@ jobs:
             echo "::error::Q: upcoming not empty after clear (rows=$QEMPTY)"
             exit 1
           fi
-          # Playback preserved + timeline == queue (spec 13.6 + 13.10)
+          # Playback preserved + timeline == queue (spec 13.6 + 13.10).
+          # NOTE: after clear the queue keeps EVERYTHING up to and incl.
+          # the current entry — S1 starts on grid slot 17 (index 16), so
+          # qsize is index+1 (17 here), not necessarily 1. Assert the
+          # invariants: still PLAYING, queue == timeline, at least the
+          # current entry left.
           sleep 1
           ST=$(tick_status); QS=$(tick_qsize); QC=$(tick_cqsize)
           echo "Q final: status=$ST qsize=$QS cqsize=$QC"
-          if [ "$ST" != "PLAYING" ] || [ "$QS" != "1" ] || [ "$QC" != "1" ]; then
+          if [ "$ST" != "PLAYING" ] || [ "$QS" != "$QC" ] || [ "$QS" -lt 1 ]; then
             echo "::error::Q: playback/timeline not preserved after clear (status=$ST qsize=$QS cqsize=$QC)"
             exit 1
           fi
