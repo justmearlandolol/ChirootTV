@@ -1,6 +1,6 @@
 # Playback Authentication Bug Report — Supabase JWT Expiration During Long Sessions
 
-**Status: FIXED in code · automated CI verification pending · physical-TV verification PENDING (owner)**
+**Status: FIXED in code · automated CI GREEN ([run 48019357931](https://github.com/justmearlandolol/ChirootTV/actions/runs/48019357931)) · physical-TV verification PENDING (owner)**
 **Branch: `arena/a9f19d92-chiroottv` (merged PR #1 head `f6061d4` as base) · versionCode 6 · versionName `1.0.0-mvp6`**
 **PR #1 remains OPEN. Milestone F is NOT started.**
 
@@ -93,7 +93,7 @@ No changes to `PlaybackService` (ExoPlayer keeps its default data source: public
 
 ### 4.3 CI
 
-Existing `android-ci.yml` (build + unit tests + emulator screenshots) runs unchanged on this branch; the guest-session emulator path is unaffected because guests complete `ensureFreshToken` with no network call. **Result: [PENDING — fill in the green run URL after CI completes.]**
+Existing `android-ci.yml` (build + unit tests + emulator screenshots) runs unchanged on this branch; the guest-session emulator path is unaffected because guests complete `ensureFreshToken` with no network call. **Result: GREEN — [run 48019357931](https://github.com/justmearlandolol/ChirootTV/actions/runs/48019357931) (Build & unit test 1m46s ✅ incl. the 28 new tests + APK launcher inspection; Emulator screenshots 9m34s ✅ — splash/login, playback, queue, and offline-recovery suites all pass on the fixed code).** Two earlier runs on this branch failed for fixable reasons and are part of the record: `48018691944` (compile: `responseCode` is on `InvalidResponseCodeException`, not `HttpDataSourceException`, in Media3 1.4.1) and `48019013955` (one test expectation used HTTP 400 for `invalid_grant`; data-endpoint auth rejections are 401/403).
 
 ## 5. Physical-TV checklist — `[MANUAL — PENDING]` (owner, D-pad)
 
@@ -116,7 +116,7 @@ Install the mvp6 debug APK from CI artifacts (`ChirootTV-debug.apk` on branch `c
 
 ## 7. APK
 
-New debug APK is produced by CI on this branch (versionCode 6 / `1.0.0-mvp6`): workflow artifact `chiroot-tv-debug-apk` + `ci-artifacts` branch (`ChirootTV-debug.apk`). **Link: [PENDING — fill in after the green run.]**
+New debug APK is produced by CI on this branch (versionCode 6 / `1.0.0-mvp6`, verified in the green run's aapt2 badging): **https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk** (also workflow artifact `chiroot-tv-debug-apk` on [run 48019357931](https://github.com/justmearlandolol/ChirootTV/actions/runs/48019357931)).
 
 ---
 
