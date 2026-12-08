@@ -49,15 +49,16 @@ public final class AudioErrorPolicy {
 
     /**
      * Extract the HTTP response code from a Media3 error's cause chain
-     * ({@link HttpDataSource.HttpDataSourceException#responseCode}), or
-     * {@link #NO_HTTP_CODE} when the failure was not an HTTP response.
+     * ({@link HttpDataSource.InvalidResponseCodeException#responseCode}),
+     * or {@link #NO_HTTP_CODE} when the failure was not an HTTP response.
      * Only codes are returned — never URLs, headers, or bodies.
      */
     public static int extractHttpCode(Throwable error) {
         Throwable t = error;
         while (t != null) {
-            if (t instanceof HttpDataSource.HttpDataSourceException) {
-                return ((HttpDataSource.HttpDataSourceException) t).responseCode;
+            if (t instanceof HttpDataSource.InvalidResponseCodeException) {
+                return ((HttpDataSource.InvalidResponseCodeException) t)
+                        .responseCode;
             }
             t = t.getCause();
         }
