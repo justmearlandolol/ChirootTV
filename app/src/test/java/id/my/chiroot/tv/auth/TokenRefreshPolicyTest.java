@@ -195,7 +195,7 @@ public class TokenRefreshPolicyTest {
     public void authError_invalidJwtAndGrant() throws Exception {
         assertTrue(TokenRefreshPolicy.isAuthError(401,
                 new JSONObject().put("error", "invalid JWT")));
-        assertTrue(TokenRefreshPolicy.isAuthError(400,
+        assertTrue(TokenRefreshPolicy.isAuthError(401,
                 new JSONObject().put("error", "invalid_grant")));
     }
 
