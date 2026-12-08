@@ -500,7 +500,7 @@ public final class MusicPlayerManager {
         if (pos == queue.index()) {
             return true; // already there
         }
-        controller.seekToItem(pos);
+        controller.seekTo(pos); // Player.seekTo(index) jumps the playlist slot
         queue.setIndex(pos);
         publish();
         return true;
