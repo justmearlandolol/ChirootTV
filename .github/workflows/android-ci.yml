@@ -338,6 +338,11 @@ jobs:
           timeout 30 "$ADB_BIN" logcat -d -v time > cover-loader-runtime-logcat.txt 2>/dev/null
           if [ "$test_code" -ne 0 ]; then
             echo "::error::Runtime cover-loader regression reproduced (exit $test_code)"
+            # Keep the complete instrumentation exception/stack in GitHub's
+            # visible annotations as well as the uploaded logcat artifact.
+            # Artifact downloads are not always available to triage tools.
+            tail -160 cover-loader-runtime-test.log \
+              | while IFS= read -r l; do echo "::error::runtime-test: $l"; done
             grep -nE "IllegalArgumentException|CoverLoader|FATAL EXCEPTION|OutOfMemoryError|Fatal signal" \
               cover-loader-runtime-test.log cover-loader-runtime-logcat.txt 2>/dev/null \
               | head -80 | while IFS= read -r l; do echo "::error::$l"; done
