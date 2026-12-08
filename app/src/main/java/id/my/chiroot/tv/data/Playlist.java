@@ -23,7 +23,11 @@ public final class Playlist {
     public final String coverPath;
     public final String createdAt;
     public final String updatedAt;
-    /** Sorted track rows (position, then added_at) — website sortItems(). */
+    /**
+     * Sorted track rows (position → added_at → id). Entries with a null
+     * {@link Item#song} are unavailable placeholders (RLS-hidden songs) —
+     * they keep their position so counts and order stay stable.
+     */
     public final List<Item> items;
 
     public static final class Item {
@@ -77,19 +81,25 @@ public final class Playlist {
                 if (row == null) {
                     continue;
                 }
+                // Keep entries whose song embed is null (RLS-hidden or
+                // unavailable) as unavailable placeholders instead of
+                // silently dropping them — dropping shifts every later
+                // index and makes phone/TV counts disagree. The row
+                // itself (id/position) is still authoritative.
                 JSONObject songRaw = row.optJSONObject("songs");
-                if (songRaw == null) {
-                    continue; // website sortItems() also drops null songs
-                }
                 items.add(new Item(
                         row.optString("id", ""),
                         row.optLong("position", 0),
                         row.optString("added_at", ""),
                         row.optString("song_id", ""),
-                        Song.fromJson(songRaw)));
+                        songRaw == null ? null : Song.fromJson(songRaw)));
             }
         }
-        // website sortItems(): position asc, then added_at asc
+        // Single ordering rule (website sortItems() + deterministic
+        // tiebreaker): position asc, then added_at asc, then entry id asc.
+        // The DB enforces UNIQUE(playlist_id, position), so ties cannot
+        // occur in practice — the id tiebreaker only guards malformed
+        // data against leaking unspecified server order across refreshes.
         Collections.sort(items, new Comparator<Item>() {
             @Override
             public int compare(Item a, Item b) {
@@ -98,7 +108,13 @@ public final class Playlist {
                 }
                 String x = a.addedAt == null ? "" : a.addedAt;
                 String y = b.addedAt == null ? "" : b.addedAt;
-                return x.compareTo(y);
+                int byAdded = x.compareTo(y);
+                if (byAdded != 0) {
+                    return byAdded;
+                }
+                String ai = a.id == null ? "" : a.id;
+                String bi = b.id == null ? "" : b.id;
+                return ai.compareTo(bi);
             }
         });
         return new Playlist(

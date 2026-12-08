@@ -145,7 +145,10 @@ final class SongActions {
         labels.add(fragment.getString(R.string.action_add_playlist));
         actions.add(() -> pickPlaylist(fragment, song, session, onChanged));
 
+        // Remove needs the entry's database id (never a UI position) —
+        // without it the DELETE would carry a malformed filter.
         if (item != null && playlist != null
+                && item.id != null && !item.id.isEmpty()
                 && session.userId.equals(playlist.ownerId)) {
             labels.add(fragment.getString(R.string.action_remove_playlist));
             actions.add(() -> ChirootApi.removePlaylistItem(

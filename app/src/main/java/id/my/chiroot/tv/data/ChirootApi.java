@@ -32,7 +32,8 @@ public final class ChirootApi {
     public static final String PL_SELECT =
             "id,owner_id,name,visibility,creator_name,creator_image,cover_path,"
                     + "created_at,updated_at,"
-                    + "playlist_items(position,added_at,song_id,songs(" + SONG_SELECT + "))";
+                    + "playlist_items(id,position,added_at,song_id,songs("
+                    + SONG_SELECT + "))";
 
     static final String SONGS = "/rest/v1/songs";
     static final String PLAYLISTS = "/rest/v1/playlists";
@@ -290,11 +291,28 @@ public final class ChirootApi {
         }
     }
 
+    /**
+     * Pure DELETE path for one playlist entry. Both ids are database
+     * identifiers (never UI positions) — an empty id would produce a
+     * malformed PostgREST filter ({@code id=eq.}), so callers must reject
+     * empty ids before issuing the request.
+     */
+    public static String removePlaylistItemPath(String itemId, String playlistId) {
+        return "/rest/v1/playlist_items?id=eq." + enc(itemId)
+                + "&playlist_id=" + enc(playlistId);
+    }
+
     /** Website remove-from-playlist: DELETE playlist_items?id=eq.X&amp;playlist_id=eq.Y. */
     public static void removePlaylistItem(String itemId, String playlistId,
                                           String bearer, final DoneCallback cb) {
-        Supabase.sendRaw("DELETE", "/rest/v1/playlist_items?id=" + enc(itemId)
-                + "&playlist_id=" + enc(playlistId), null, bearer,
+        if (itemId == null || itemId.isEmpty()
+                || playlistId == null || playlistId.isEmpty()) {
+            // Never send a malformed filter — fail fast without a request.
+            cb.onDone(false, "Identitas entri playlist tidak valid.");
+            return;
+        }
+        Supabase.sendRaw("DELETE", removePlaylistItemPath(itemId, playlistId),
+                null, bearer,
                 (code, json, transport) -> {
                     if (transport != null || code >= 400) {
                         cb.onDone(false, errorMessage(json, code, transport));

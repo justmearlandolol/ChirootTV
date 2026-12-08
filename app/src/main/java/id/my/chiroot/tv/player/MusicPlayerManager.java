@@ -340,7 +340,13 @@ public final class MusicPlayerManager {
             return OP_NO_AUDIO;
         }
         if (controller != null && preparedOnce) {
-            if (!ensureTimelineAligned()) {
+            // The queue just grew by one, so the timeline must still hold
+            // the PRE-add size. Comparing against the post-add size would
+            // always "detect" a desync and rebuild (setMediaItems +
+            // prepare) — pausing playback on every add. Only a genuine
+            // mismatch rebuilds.
+            if (controller.getMediaItemCount() != queue.size() - 1) {
+                ensureTimelineAligned();
                 return OP_OK; // rebuilt from queue inside; already published
             }
             MediaItem item = MediaItemFactory.fromEntry(entryId, song,
@@ -380,7 +386,10 @@ public final class MusicPlayerManager {
             return OP_NO_AUDIO;
         }
         if (controller != null && preparedOnce) {
-            if (!ensureTimelineAligned()) {
+            // Same pre-add-size rule as addToQueue: a normal Play Next
+            // must never rebuild (and thereby interrupt) playback.
+            if (controller.getMediaItemCount() != queue.size() - 1) {
+                ensureTimelineAligned();
                 return OP_OK;
             }
             MediaItem item = MediaItemFactory.fromEntry(entryId, song,

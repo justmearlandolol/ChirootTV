@@ -202,6 +202,24 @@ public class QueueOpsTest {
         assertTrue(q.revision() > rev);
     }
 
+    // E.1: consecutive adds while "playing" never move the current slot —
+    // the model half of the no-interruption guarantee (the Media3 half —
+    // no setMediaItems/prepare on add — is asserted in CI via PlaybackTick
+    // status staying PLAYING across queue ops).
+    @Test
+    public void consecutiveAdds_neverMoveCurrentSlot() throws JSONException {
+        QueueManager q = playingThree();
+        String cur = q.currentEntryId();
+        q.addLast(song("d"));
+        q.addLast(song("e"));
+        q.addNext(song("n"));
+        q.addNext(song("m"));
+        assertEquals(7, q.size());
+        assertEquals(cur, q.currentEntryId());
+        assertEquals(0, q.index());
+        assertEquals("a", q.current().id);
+    }
+
     // 7. Duplicate song entries ------------------------------------------
 
     @Test

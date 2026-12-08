@@ -88,9 +88,22 @@ public class ChirootApiTest {
 
     @Test
     public void plSelect_embedsPlaylistItemsSongsGraph() {
+        // E.1 Bug 2: playlist_items.id MUST be selected — deletion and
+        // stable row identity depend on it.
         assertTrue(ChirootApi.PL_SELECT.contains(
-                "playlist_items(position,added_at,song_id,songs("
+                "playlist_items(id,position,added_at,song_id,songs("
                         + ChirootApi.SONG_SELECT + "))"));
+    }
+
+    @Test
+    public void removePlaylistItemPath_usesDatabaseIds() {
+        // E.1 Bug 2: the DELETE filter carries entry + playlist database
+        // ids (never UI positions), URL-encoded.
+        assertEquals("/rest/v1/playlist_items?id=eq.item-1"
+                        + "&playlist_id=eq.pl-1",
+                ChirootApi.removePlaylistItemPath("item-1", "pl-1"));
+        assertTrue(ChirootApi.removePlaylistItemPath("a b", "c")
+                .contains("id=eq.a%20b"));
     }
 
     @Test
