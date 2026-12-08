@@ -41,6 +41,10 @@ jobs:
               | head -60 | while IFS= read -r line; do echo "::error::$line"; done
             grep -n -A6 "What went wrong" gradle-output.log | head -40 \
               | while IFS= read -r line; do echo "::error::$line"; done
+            # Per-test failure lines (Gradle prints "Class > test FAILED"
+            # + the assertion) — without these the failing test is unnamed.
+            grep -nE " FAILED$|AssertionError|ComparisonFailure|expected:" gradle-output.log \
+              | head -40 | while IFS= read -r line; do echo "::error::$line"; done
             exit "$code"
           fi
 
