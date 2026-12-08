@@ -188,4 +188,28 @@
     <string name="np_error_retry">Coba Lagi</string>
     <string name="mini_open">Buka layar Sedang Diputar</string>
     <string name="mini_play_pause">Putar atau jeda</string>
+    <string name="mini_queue">Buka antrean</string>
+
+    <!-- Milestone E — queue screen -->
+    <string name="queue_title">Antrean</string>
+    <string name="queue_now_playing">Sedang diputar</string>
+    <string name="queue_next_up">Berikutnya</string>
+    <string name="queue_empty_next">Tidak ada lagu berikutnya.</string>
+    <string name="queue_empty_all">Antrean kosong — putar lagu dulu.</string>
+    <string name="q_act_play">Putar sekarang</string>
+    <string name="q_act_reorder">Atur urutan</string>
+    <string name="q_act_up">Naik</string>
+    <string name="q_act_down">Turun</string>
+    <string name="q_act_remove">Hapus dari antrean</string>
+    <string name="q_act_clear">Bersihkan antrean</string>
+    <string name="reorder_hint">MODE URUTAN · Atas/Bawah: pindahkan · ENTER: simpan · BACK: batal</string>
+    <string name="clear_dialog_title">Bersihkan lagu berikutnya?</string>
+    <string name="clear_dialog_msg">%1$d lagu berikutnya akan dihapus dari antrean. Lagu yang sedang diputar tetap berjalan.</string>
+    <string name="clear_dialog_ok">Bersihkan</string>
+    <string name="action_open_queue">Lihat antrean</string>
+    <string name="toast_queue_added">Ditambahkan ke antrean</string>
+    <string name="toast_queue_next">Akan diputar berikutnya</string>
+    <string name="toast_queue_removed">Dihapus dari antrean</string>
+    <string name="toast_queue_cleared">Lagu berikutnya dibersihkan</string>
+    <string name="toast_queue_none_active">Belum ada lagu yang diputar</string>
 </resources>

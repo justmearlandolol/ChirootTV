@@ -79,9 +79,13 @@ final class SongActions {
             player.play(song, queueContext);
         });
         labels.add(fragment.getString(R.string.action_play_next));
-        actions.add(() -> player.playNext(song));
+        actions.add(() -> feedback(fragment,
+                player.playNext(song), R.string.toast_queue_next));
         labels.add(fragment.getString(R.string.action_add_queue));
-        actions.add(() -> player.addToQueue(song));
+        actions.add(() -> feedback(fragment,
+                player.addToQueue(song), R.string.toast_queue_added));
+        labels.add(fragment.getString(R.string.action_open_queue));
+        actions.add(() -> QueueActivity.open(fragment.requireContext()));
 
         if (session == null) {
             labels.add(fragment.getString(R.string.action_sign_in));
@@ -218,6 +222,19 @@ final class SongActions {
     private static MainActivity host(Fragment fragment) {
         return fragment.getActivity() instanceof MainActivity
                 ? (MainActivity) fragment.getActivity() : null;
+    }
+
+    /**
+     * Queue-op feedback: success shows the given confirmation; "nothing
+     * playing" shows the honest idle toast; debounce/no-audio are silent
+     * (accidental double-ENTER must not spam the screen).
+     */
+    private static void feedback(Fragment fragment, int code, int okRes) {
+        if (code == MusicPlayerManager.OP_OK) {
+            toast(fragment, okRes);
+        } else if (code == MusicPlayerManager.OP_INACTIVE) {
+            toast(fragment, R.string.toast_queue_none_active);
+        }
     }
 
     private static void toast(Fragment fragment, int res) {

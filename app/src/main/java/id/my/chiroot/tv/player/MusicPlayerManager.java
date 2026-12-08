@@ -73,7 +73,10 @@ public final class MusicPlayerManager {
         @Override
         public void onMediaItemTransition(@Nullable MediaItem item, int reason) {
             if (item != null) {
-                int i = queue.indexOfTrack(item.mediaId);
+                int i = queue.indexOfEntry(item.mediaId);
+                if (i < 0) {
+                    i = queue.indexOfTrack(item.mediaId);
+                }
                 if (i >= 0) {
                     queue.setIndex(i);
                 }
@@ -172,8 +175,11 @@ public final class MusicPlayerManager {
         preparedOnce = false;
         pendingError = null;
         runWhenReady(() -> {
-            List<MediaItem> items =
-                    MediaItemFactory.fromQueue(playable, Supabase.baseUrl());
+            // Build from the live queue (not the captured list) so any
+            // add/play-next issued while connecting is not lost — the
+            // controller timeline must mirror QueueManager exactly.
+            List<MediaItem> items = MediaItemFactory.fromEntries(
+                    queue.entries(), Supabase.baseUrl());
             if (items.isEmpty()) {
                 pendingError = appContext.getString(
                         R.string.playback_error_no_audio);
@@ -285,36 +291,255 @@ public final class MusicPlayerManager {
         publish();
     }
 
-    /** Append at the end of the queue (plays after the current track). */
-    public void addToQueue(Song song) {
-        if (song == null || song.audioUrl(Supabase.baseUrl()) == null) {
-            return;
+    // --- queue mutation ops (Milestone E) -------------------------------
+    // Result codes for sheet/queue-screen feedback.
+    public static final int OP_OK = 0;
+    public static final int OP_DEBOUNCED = 1;
+    public static final int OP_INACTIVE = 2;
+    public static final int OP_NO_AUDIO = 3;
+    public static final int OP_NOT_FOUND = 4;
+    public static final int OP_IS_CURRENT = 5;
+
+    private long lastAddAtMs;
+    private String lastAddSongId;
+    private long lastNextAtMs;
+    private String lastNextSongId;
+
+    /**
+     * Append at the end of the queue (plays after everything else).
+     * Never interrupts playback; duplicate ENTER presses within 700 ms are
+     * debounced, while deliberately adding the same song twice stays allowed.
+     * @return one of the OP_* codes.
+     */
+    public int addToQueue(Song song) {
+        if (song == null) {
+            return OP_NO_AUDIO;
         }
-        queue.addLast(song);
+        if (song.audioUrl(Supabase.baseUrl()) == null) {
+            return OP_NO_AUDIO;
+        }
+        if (!hasActiveSession()) {
+            return OP_INACTIVE;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (song.id.equals(lastAddSongId) && now - lastAddAtMs < 700) {
+            return OP_DEBOUNCED;
+        }
+        lastAddSongId = song.id;
+        lastAddAtMs = now;
+        String entryId = queue.addLast(song);
+        if (entryId == null) {
+            return OP_NO_AUDIO;
+        }
         if (controller != null && preparedOnce) {
-            MediaItem item = MediaItemFactory.fromSong(song, Supabase.baseUrl());
+            if (!ensureTimelineAligned()) {
+                return OP_OK; // rebuilt from queue inside; already published
+            }
+            MediaItem item = MediaItemFactory.fromEntry(entryId, song,
+                    Supabase.baseUrl());
             if (item != null) {
                 controller.addMediaItem(item);
             }
         }
         publish();
+        return OP_OK;
     }
 
-    /** Insert right after the current track. */
-    public void playNext(Song song) {
-        if (song == null || song.audioUrl(Supabase.baseUrl()) == null) {
-            return;
+    /**
+     * Insert right after the current track (immediately next). Repeated
+     * presses stack right after the current track — first pressed plays last
+     * (deterministic LIFO). Debounced like {@link #addToQueue(Song)}.
+     * @return one of the OP_* codes.
+     */
+    public int playNext(Song song) {
+        if (song == null) {
+            return OP_NO_AUDIO;
         }
-        queue.addNext(song);
+        if (song.audioUrl(Supabase.baseUrl()) == null) {
+            return OP_NO_AUDIO;
+        }
+        if (!hasActiveSession()) {
+            return OP_INACTIVE;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (song.id.equals(lastNextSongId) && now - lastNextAtMs < 700) {
+            return OP_DEBOUNCED;
+        }
+        lastNextSongId = song.id;
+        lastNextAtMs = now;
+        String entryId = queue.addNext(song);
+        if (entryId == null) {
+            return OP_NO_AUDIO;
+        }
         if (controller != null && preparedOnce) {
-            MediaItem item = MediaItemFactory.fromSong(song, Supabase.baseUrl());
+            if (!ensureTimelineAligned()) {
+                return OP_OK;
+            }
+            MediaItem item = MediaItemFactory.fromEntry(entryId, song,
+                    Supabase.baseUrl());
             if (item != null) {
-                int at = Math.min(controller.getCurrentMediaItemIndex() + 1,
+                int at = Math.min(queue.index() + 1,
                         controller.getMediaItemCount());
                 controller.addMediaItem(at, item);
             }
         }
         publish();
+        return OP_OK;
+    }
+
+    /**
+     * Remove one UPCOMING slot by entry id. The current track can never be
+     * removed through queue operations (existing Chiroot behavior: the
+     * playing row has no remove affordance; queue ops target upcoming only).
+     * @return true when both QueueManager and the Media3 timeline changed.
+     */
+    public boolean removeFromQueue(String entryId) {
+        int pos = queue.indexOfEntry(entryId);
+        if (pos < 0 || pos <= queue.index()) {
+            return false; // unknown or current/absent
+        }
+        queue.removeAt(pos);
+        if (controller != null && preparedOnce) {
+            if (!ensureTimelineAligned()) {
+                return true;
+            }
+            if (pos < controller.getMediaItemCount()) {
+                controller.removeMediaItem(pos);
+            }
+        }
+        publish();
+        return true;
+    }
+
+    /**
+     * Move an upcoming slot one step up/down (delta −1/+1). Refuses to
+     * touch the current track — Media3's current index never shifts.
+     * @return true when the queue changed.
+     */
+    public boolean moveQueueEntry(String entryId, int delta) {
+        int from = queue.indexOfEntry(entryId);
+        if (from <= queue.index()) {
+            return false;
+        }
+        int to = from + delta;
+        if (!queue.moveEntry(entryId, delta)) {
+            return false;
+        }
+        if (controller != null && preparedOnce) {
+            if (!ensureTimelineAligned()) {
+                return true;
+            }
+            if (from < controller.getMediaItemCount()
+                    && to < controller.getMediaItemCount()) {
+                controller.moveMediaItem(from, to);
+            }
+        }
+        publish();
+        return true;
+    }
+
+    /**
+     * Move an upcoming slot to an absolute queue position (reorder-mode
+     * cancel restores the original spot this way).
+     */
+    public boolean moveQueueEntryTo(String entryId, int to) {
+        int from = queue.indexOfEntry(entryId);
+        if (from <= queue.index()) {
+            return false;
+        }
+        if (!queue.moveEntryTo(entryId, to)) {
+            return false;
+        }
+        if (controller != null && preparedOnce) {
+            if (!ensureTimelineAligned()) {
+                return true;
+            }
+            if (from < controller.getMediaItemCount()
+                    && to < controller.getMediaItemCount()) {
+                controller.moveMediaItem(from, to);
+            }
+        }
+        publish();
+        return true;
+    }
+
+    /** Full queue entries (stable id + song) in order. */
+    public List<QueueEntry> getQueueEntries() {
+        return queue.entries();
+    }
+
+    /**
+     * Clear every upcoming slot; the current track and playback are kept.
+     * @return number of removed upcoming entries (0 when nothing to clear).
+     */
+    public int clearUpcoming() {
+        int n = queue.clearUpcoming();
+        if (n <= 0) {
+            return 0;
+        }
+        if (controller != null && preparedOnce) {
+            if (!ensureTimelineAligned()) {
+                return n;
+            }
+            int cur = controller.getCurrentMediaItemIndex();
+            if (cur + 1 < controller.getMediaItemCount()) {
+                controller.removeMediaItems(cur + 1,
+                        controller.getMediaItemCount());
+            }
+        }
+        publish();
+        return n;
+    }
+
+    /** Jump playback to an existing queue slot (keeps entry ids intact). */
+    public boolean seekToQueueEntry(String entryId) {
+        int pos = queue.indexOfEntry(entryId);
+        if (pos < 0 || controller == null) {
+            return false;
+        }
+        if (pos == queue.index()) {
+            return true; // already there
+        }
+        controller.seekToItem(pos);
+        queue.setIndex(pos);
+        publish();
+        return true;
+    }
+
+    /** True when a song/session is loaded (not IDLE). */
+    public boolean hasActiveSession() {
+        return last.status != PlaybackState.Status.IDLE && !queue.isEmpty()
+                && queue.index() >= 0;
+    }
+
+    /**
+     * Defensive: if controller timeline and QueueManager ever diverge
+     * (should not happen — every op mirrors both), rebuild the timeline
+     * from the queue at the same position. Returns false after rebuilding.
+     */
+    private boolean ensureTimelineAligned() {
+        if (controller == null) {
+            return true;
+        }
+        if (controller.getMediaItemCount() == queue.size()) {
+            return true;
+        }
+        Log.e(TAG, "timeline desync controller="
+                + controller.getMediaItemCount() + " queue=" + queue.size()
+                + " — rebuilding from QueueManager");
+        long pos = controller.getCurrentPosition();
+        boolean pwr = controller.getPlayWhenReady();
+        List<MediaItem> items = MediaItemFactory.fromEntries(
+                queue.entries(), Supabase.baseUrl());
+        int idx = Math.max(0, Math.min(queue.index(), items.size() - 1));
+        controller.setMediaItems(items, idx, Math.max(0, pos));
+        controller.setPlayWhenReady(pwr);
+        if (pwr) {
+            controller.prepare();
+        }
+        preparedOnce = true;
+        publish();
+        return false;
     }
 
     /** Error recovery: rebuild current item with a fresh URL and prepare. */
@@ -336,6 +561,25 @@ public final class MusicPlayerManager {
 
     public List<Song> getQueue() {
         return queue.snapshot();
+    }
+
+    /** Stable entry ids in queue order (Milestone F payload). */
+    public List<String> getQueueEntryIds() {
+        return queue.entryIds();
+    }
+
+    /** Current queue mutation counter (UI rebuild signal). */
+    public long getQueueRevision() {
+        return queue.revision();
+    }
+
+    /**
+     * Media3 timeline size (-1 when not connected) — CI asserts this equals
+     * {@link PlaybackState#queueSize} so the UI can never disagree with the
+     * actual player playlist.
+     */
+    public int getTimelineCount() {
+        return controller == null ? -1 : controller.getMediaItemCount();
     }
 
     // --- internals -------------------------------------------------------
@@ -399,8 +643,8 @@ public final class MusicPlayerManager {
         if (controller == null || queue.isEmpty()) {
             return;
         }
-        List<MediaItem> items =
-                MediaItemFactory.fromQueue(queue.snapshot(), Supabase.baseUrl());
+        List<MediaItem> items = MediaItemFactory.fromEntries(
+                queue.entries(), Supabase.baseUrl());
         int index = Math.max(0, Math.min(queue.index(), items.size() - 1));
         controller.setMediaItems(items, index, 0);
         controller.prepare();
@@ -445,7 +689,10 @@ public final class MusicPlayerManager {
     private void syncIndexFromPlayer(Player player) {
         MediaItem item = player.getCurrentMediaItem();
         if (item != null) {
-            int i = queue.indexOfTrack(item.mediaId);
+            int i = queue.indexOfEntry(item.mediaId);
+            if (i < 0) {
+                i = queue.indexOfTrack(item.mediaId);
+            }
             if (i >= 0) {
                 queue.setIndex(i);
             }
@@ -461,7 +708,9 @@ public final class MusicPlayerManager {
 
     private PlaybackState liveState() {
         if (controller == null || queue.isEmpty()) {
-            PlaybackState s = PlaybackState.idle();
+            PlaybackState s = PlaybackState.idle()
+                    .withMeta("", "", "", null, -1, 0, false, 0, "",
+                            queue.revision());
             if (pendingError != null) {
                 s = s.withError(pendingError);
             }
@@ -502,7 +751,8 @@ public final class MusicPlayerManager {
                                 ? current.coverUrl(Supabase.baseUrl()) : null,
                         queue.index(), queue.size(),
                         controller.getShuffleModeEnabled(),
-                        repeatCode(controller.getRepeatMode()))
+                        repeatCode(controller.getRepeatMode()),
+                        queue.currentEntryId(), queue.revision())
                 .withPosition(pos, dur)
                 .withStatus(status);
         if (pendingError != null) {

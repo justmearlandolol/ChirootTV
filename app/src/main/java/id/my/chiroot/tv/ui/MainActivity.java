@@ -144,9 +144,17 @@ public class MainActivity extends AppCompatActivity {
                 MusicPlayerManager.get(this).togglePlayPause());
         View miniOpen = findViewById(R.id.mini_open);
         miniOpen.setOnClickListener(v -> NowPlayingActivity.open(this));
+        // Milestone E: dedicated queue screen from the mini-player.
+        View miniQueue = findViewById(R.id.mini_queue);
+        miniQueue.setOnClickListener(v -> QueueActivity.open(this));
         // D-pad loop: rail footer ↔ mini-player (explicit, deterministic).
         miniPlayPause.setNextFocusUpId(R.id.nav_profile);
+        miniQueue.setNextFocusUpId(R.id.nav_profile);
         miniOpen.setNextFocusUpId(R.id.nav_profile);
+        miniPlayPause.setNextFocusRightId(R.id.mini_queue);
+        miniQueue.setNextFocusLeftId(R.id.mini_play_pause);
+        miniQueue.setNextFocusRightId(R.id.mini_open);
+        miniOpen.setNextFocusLeftId(R.id.mini_queue);
 
         for (int i = 0; i < navItems.length; i++) {
             final int index = i;

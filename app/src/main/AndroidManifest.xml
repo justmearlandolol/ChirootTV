@@ -68,6 +68,12 @@
             android:exported="false"
             android:screenOrientation="landscape" />
 
+        <!-- Milestone E: dedicated queue screen (D-pad queue management). -->
+        <activity
+            android:name=".ui.QueueActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
         <!-- Supabase OAuth PKCE callback: chiroottv://auth-callback?code=... -->
         <activity
             android:name=".ui.AuthCallbackActivity"

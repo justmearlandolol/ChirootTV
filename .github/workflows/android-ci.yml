@@ -1040,6 +1040,7 @@ jobs:
             echo "S2 walk step=$step focus=$FID"
             case "$FID" in
               *"/mini_open") break ;;
+              *"/mini_queue") timeout 10 "$ADB_BIN" shell input keyevent 22 ;;
               *"/mini_"*) timeout 10 "$ADB_BIN" shell input keyevent 19 ;;
               *"/nav_"*|*"/rail"*) timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
               *) timeout 10 "$ADB_BIN" shell input keyevent 21 ;;
@@ -1212,36 +1213,50 @@ jobs:
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-20-dpad-focused-controls.png
           echo "::notice::shot-20 ok ($(stat -c%s shot-20-dpad-focused-controls.png) bytes)"
 
-          # Queue: DOWN play → RIGHT×3 (next, repeat, queue) → ENTER
-          timeout 15 "$ADB_BIN" shell input keyevent 20
-          sleep 0.4
-          for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
-          timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 1.2
-          # Queue: DOWN play → RIGHT×3 (next, repeat, queue) → ENTER
-          timeout 15 "$ADB_BIN" shell input keyevent 20
-          sleep 0.4
-          for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
-          timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 1.2
-          Q1=$(timeout 15 "$ADB_BIN" logcat -d -s NowPlaying 2>/dev/null | grep 'queue panel shown' | tail -1)
+          # Queue (Milestone E): DOWN play → RIGHT×3 (next, repeat,
+          # queue) → ENTER opens the dedicated QueueActivity. NP cannot be
+          # dumped while its position ticks, so verify via window focus and
+          # retry the key path once if focus landed elsewhere.
+          QOPEN=""
+          for attempt in 1 2; do
+            timeout 15 "$ADB_BIN" shell input keyevent 20
+            sleep 0.4
+            for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
+            timeout 15 "$ADB_BIN" shell input keyevent 23
+            sleep 1.5
+            QWIN=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep mCurrentFocus | tail -1)
+            echo "S3 queue open attempt=$attempt focus: $QWIN"
+            case "$QWIN" in
+              *QueueActivity*) QOPEN=1; break ;;
+            esac
+          done
+          if [ -z "$QOPEN" ]; then
+            echo "::error::S3 QueueActivity not focused (got '$QWIN')"
+            exit 1
+          fi
+          Q1=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1)
           ROWS=$(echo "$Q1" | grep -o 'rows=[0-9]*' | cut -d= -f2)
           echo "S3 queue log: '$Q1'"
           if [ -z "$Q1" ] || [ -z "$ROWS" ] || [ "$ROWS" -lt 1 ]; then
-            echo "::error::S3 queue panel not shown with rows (log='$Q1')"
+            echo "::error::S3 queue screen not shown with upcoming rows (log='$Q1')"
             exit 1
           fi
-          echo "::notice::S3: queue open with $ROWS rows"
+          echo "::notice::S3: queue screen open with $ROWS upcoming"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-19-queue-preview.png
           echo "::notice::shot-19 ok ($(stat -c%s shot-19-queue-preview.png) bytes)"
           timeout 15 "$ADB_BIN" shell input keyevent 4
           sleep 0.8
-          Q2=$(timeout 15 "$ADB_BIN" logcat -d -s NowPlaying 2>/dev/null | grep 'queue panel hidden' | tail -1)
+          QWIN2=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep mCurrentFocus | tail -1)
+          Q2=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity closed' | tail -1)
+          case "$QWIN2" in
+            *NowPlayingActivity*) ;;
+            *) echo "::error::S3 BACK did not return to NowPlaying (got '$QWIN2')"; exit 1 ;;
+          esac
           if [ -z "$Q2" ]; then
-            echo "::error::S3 queue panel still open after BACK (no hidden log)"
+            echo "::error::S3 no QueueActivity closed log after BACK"
             exit 1
           fi
-          echo "::notice::S3: queue closed via BACK"
+          echo "::notice::S3: queue screen closed via BACK"
 
       - name: "Playback: offline buffering/error + recovery (shot 18)"
         shell: bash
@@ -1361,6 +1376,369 @@ jobs:
           fi
           echo "::notice::S4: recovery = PLAYING"
           echo "::notice::Milestone D playback steps complete"
+
+      - name: "Queue interface (shots 25-30)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          cat > /tmp/focus_id.py <<'PYEOF'
+          import re
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'focused="true"' in g:
+                  mm = re.search(r'resource-id="([^"]*)"', g)
+                  rid = mm.group(1) if mm else ''
+                  print(rid if rid else 'NO-ID')
+                  break
+          else:
+              print('')
+          PYEOF
+          cat > /tmp/select_item.py <<'PYEOF'
+          import re, sys
+          target = int(sys.argv[1])
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          sel = -1
+          i = 0
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'android:id/text1"' in g:
+                  if 'selected="true"' in g:
+                      sel = i
+                  i += 1
+          print(sel)
+          sys.exit(0 if sel == target else 1)
+          PYEOF
+          select_menu_item() {
+            local target="$1" label="$2" attempt sel
+            for attempt in $(seq 1 14); do
+              dump_ui
+              sel=$(python3 /tmp/select_item.py "$target" 2>/dev/null || true)
+              if [ "$sel" = "$target" ]; then
+                echo "menu selection=$label (idx $target)"
+                return 0
+              fi
+              if [ -z "$sel" ] || [ "$sel" = "-1" ] || [ "$sel" -lt "$target" ]; then
+                timeout 10 "$ADB_BIN" shell input keyevent 20
+              else
+                timeout 10 "$ADB_BIN" shell input keyevent 19
+              fi
+              sleep 0.35
+            done
+            echo "::error::cannot select $label (idx $target) last=$sel"
+            return 1
+          }
+          wait_for_cards() {
+            local attempt
+            for attempt in $(seq 1 15); do
+              dump_ui
+              if grep -q 'song_card' /tmp/uidump.xml 2>/dev/null; then
+                echo "grid ready (attempt $attempt)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::song grid never appeared"
+            return 1
+          }
+          get_focus() {
+            local attempt fid=""
+            for attempt in 1 2 3 4; do
+              dump_ui
+              fid=$(python3 /tmp/focus_id.py 2>/dev/null || true)
+              if [ -n "$fid" ]; then
+                printf '%s' "$fid"
+                return 0
+              fi
+              sleep 0.6
+            done
+            printf '%s' "$fid"
+            return 0
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_title() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//'
+          }
+          tick_qsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          # focus=toggle after shot-14 → RIGHT search → shot-21 (cards+⋮)
+          tick_cqsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'cqsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          win_focus() {
+            timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null \
+              | grep mCurrentFocus | tail -1
+          }
+
+          # --- Phase A: open from Now Playing. The NP screen cannot be
+          # uiautomator-dumped while its position text ticks (documented
+          # Milestone D limitation), so use the proven key path:
+          # DOWN (seek thumb -> play) then RIGHT x3 (next, repeat, queue).
+          # win_focus verifies; a couple of retries absorb odd focus starts.
+          QOPEN=""
+          for attempt in 1 2 3; do
+            timeout 15 "$ADB_BIN" shell input keyevent 20
+            sleep 0.35
+            for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.28; done
+            timeout 15 "$ADB_BIN" shell input keyevent 23
+            sleep 1.3
+            QWIN=$(win_focus)
+            echo "Q open attempt=$attempt focus=$QWIN"
+            case "$QWIN" in
+              *QueueActivity*) QOPEN=1; break ;;
+            esac
+          done
+          if [ -z "$QOPEN" ]; then
+            echo "::error::Q: QueueActivity not focused from NP (last '$QWIN')"
+            exit 1
+          fi
+          Q1=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1)
+          ROWS=$(echo "$Q1" | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          QS=$(tick_qsize); QC=$(tick_cqsize)
+          echo "Q open: rows='$ROWS' qsize=$QS cqsize=$QC"
+          if [ -z "$ROWS" ] || [ "$ROWS" -lt 1 ]; then
+            echo "::error::Q: no upcoming rows on open (log='$Q1')"
+            exit 1
+          fi
+          if [ -z "$QS" ] || [ "$QS" != "$QC" ]; then
+            echo "::error::Q: queue/timeline mismatch qsize=$QS cqsize=$QC"
+            exit 1
+          fi
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-25-queue-songs.png
+          echo "::notice::shot-25 ok ($(stat -c%s shot-25-queue-songs.png) bytes)"
+
+          # --- Phase B: back to shell, reopen from the mini-player ---
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.8
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 1.0
+          lastfid=""
+          for step in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+            dump_ui
+            FID=$(get_focus)
+            echo "Q-walk mini step=$step focus=$FID"
+            case "$FID" in
+              *mini_queue) break ;;
+              *mini_open) timeout 10 "$ADB_BIN" shell input keyevent 21 ;;
+              *mini_play_pause) timeout 10 "$ADB_BIN" shell input keyevent 22 ;;
+              *song_card|*song_menu_dot|*nav_*|*queue_row)
+                timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
+              *) timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
+            esac
+            sleep 0.4
+          done
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *mini_queue) ;;
+            *) echo "::error::Q: mini queue button not reached (focus='$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          QWIN=$(win_focus)
+          case "$QWIN" in
+            *QueueActivity*) ;;
+            *) echo "::error::Q: QueueActivity not focused from mini (got '$QWIN')"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-26-queue-current.png
+          echo "::notice::shot-26 ok ($(stat -c%s shot-26-queue-current.png) bytes)"
+
+          # --- Phase C: first upcoming row focused ---
+          dump_ui
+          FID=$(get_focus)
+          echo "Q row focus='$FID'"
+          case "$FID" in
+            *q_act_*|*queue_close)
+              echo "::error::Q: expected a queue row, got '$FID'"; exit 1 ;;
+            *queue_row|NO-ID) ;;
+            *) echo "::error::Q: unexpected row focus '$FID'"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-27-queue-focused.png
+          echo "::notice::shot-27 ok ($(stat -c%s shot-27-queue-focused.png) bytes)"
+
+          # --- Phase D: reorder mode (rail -> Atur urutan -> move -> save) ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_play) ;;
+            *) echo "::error::Q: LEFT did not reach rail (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.3
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_reorder) ;;
+            *) echo "::error::Q: reorder action not focused (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          RON=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'reorder on entry=' | tail -1)
+          if [ -z "$RON" ]; then
+            echo "::error::Q: reorder mode did not start"
+            exit 1
+          fi
+          echo "::notice::Q: $RON"
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.7
+          RMOV=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'moved entry=' | tail -1)
+          if [ -z "$RMOV" ]; then
+            echo "::error::Q: reorder DOWN did not move the entry"
+            exit 1
+          fi
+          echo "::notice::Q: $RMOV"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-28-reorder-mode.png
+          echo "::notice::shot-28 ok ($(stat -c%s shot-28-reorder-mode.png) bytes)"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.7
+          RCNF=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'reorder confirmed entry=' | tail -1)
+          if [ -z "$RCNF" ]; then
+            echo "::error::Q: reorder ENTER did not confirm"
+            exit 1
+          fi
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *queue_row) echo "::notice::Q: focus restored to moved row" ;;
+            *) echo "::error::Q: focus not on moved row after confirm (got '$FID')"; exit 1 ;;
+          esac
+
+          # --- Phase E: remove the focused upcoming entry ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          for i in 1 2 3 4; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.25; done
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_remove) ;;
+            *) echo "::error::Q: remove action not focused (got '$FID')"; exit 1 ;;
+          esac
+          RBEFORE=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1 | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          RREM=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'removed entry=' | tail -1)
+          RAFTER=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1 | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          echo "Q remove: rows $RBEFORE -> $RAFTER ($RREM)"
+          if [ -z "$RREM" ] || [ -z "$RBEFORE" ] || [ -z "$RAFTER" ] \
+              || [ "$RAFTER" -ge "$RBEFORE" ]; then
+            echo "::error::Q: remove did not shrink the queue ($RBEFORE -> $RAFTER)"
+            exit 1
+          fi
+          QS=$(tick_qsize); QC=$(tick_cqsize)
+          if [ "$QS" != "$QC" ]; then
+            echo "::error::Q: post-remove mismatch qsize=$QS cqsize=$QC"
+            exit 1
+          fi
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *queue_row) echo "::notice::Q: focus on neighbour row after remove" ;;
+            *) echo "::error::Q: focus lost after remove (got '$FID')"; exit 1 ;;
+          esac
+
+          # --- Phase F: clear upcoming with confirmation dialog ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          for i in 1 2 3 4 5; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.25; done
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_clear) ;;
+            *) echo "::error::Q: clear action not focused (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          DWIN=$(win_focus)
+          case "$DWIN" in
+            *AlertDialog*) ;;
+            *) echo "::error::Q: clear confirmation dialog not focused (got '$DWIN')"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-29-clear-confirm.png
+          echo "::notice::shot-29 ok ($(stat -c%s shot-29-clear-confirm.png) bytes)"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          RCLR=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'cleared rows=' | tail -1)
+          if [ -z "$RCLR" ]; then
+            # Dialog button focus fallback: move toward confirm and retry.
+            timeout 15 "$ADB_BIN" shell input keyevent 21
+            sleep 0.4
+            timeout 15 "$ADB_BIN" shell input keyevent 23
+            sleep 1.2
+            RCLR=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'cleared rows=' | tail -1)
+          fi
+          if [ -z "$RCLR" ]; then
+            echo "::error::Q: clear confirmation did not fire"
+            exit 1
+          fi
+          echo "::notice::Q: $RCLR"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-30-queue-empty.png
+          echo "::notice::shot-30 ok ($(stat -c%s shot-30-queue-empty.png) bytes)"
+          QEMPTY=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1 | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          if [ "$QEMPTY" != "0" ]; then
+            echo "::error::Q: upcoming not empty after clear (rows=$QEMPTY)"
+            exit 1
+          fi
+          # Playback preserved + timeline == queue (spec 13.6 + 13.10)
+          sleep 1
+          ST=$(tick_status); QS=$(tick_qsize); QC=$(tick_cqsize)
+          echo "Q final: status=$ST qsize=$QS cqsize=$QC"
+          if [ "$ST" != "PLAYING" ] || [ "$QS" != "1" ] || [ "$QC" != "1" ]; then
+            echo "::error::Q: playback/timeline not preserved after clear (status=$ST qsize=$QS cqsize=$QC)"
+            exit 1
+          fi
+          echo "::notice::Q: clear kept the current track, timeline matches queue"
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.6
+          echo "::notice::Queue interface steps complete"
 
       - name: Push playback diagnostics
         if: failure()
@@ -1484,6 +1862,9 @@ jobs:
                    shot-15-songs-miniplayer.png shot-16-nowplaying-playing.png \
                    shot-21-songs-cards.png shot-22-card-focused.png \
                    shot-23-dot-focused.png shot-24-options-menu.png \
+                   shot-25-queue-songs.png shot-26-queue-current.png \
+                   shot-27-queue-focused.png shot-28-reorder-mode.png \
+                   shot-29-clear-confirm.png shot-30-queue-empty.png \
                    shot-17-nowplaying-paused.png shot-18-buffering.png \
                    shot-18b-playback-error.png shot-19-queue-preview.png \
                    shot-20-dpad-focused-controls.png; do

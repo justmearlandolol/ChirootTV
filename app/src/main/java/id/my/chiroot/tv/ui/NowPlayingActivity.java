@@ -11,21 +11,18 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 
 import id.my.chiroot.tv.R;
-import id.my.chiroot.tv.data.Song;
 import id.my.chiroot.tv.player.MusicPlayerManager;
 import id.my.chiroot.tv.player.PlaybackState;
-import id.my.chiroot.tv.ui.adapters.QueueAdapter;
 import id.my.chiroot.tv.util.CoverLoader;
 
 /**
  * Full Now Playing screen (Milestone D): large artwork, title/artist,
- * bottom transport row with a D-pad-friendly seek bar, shuffle/repeat,
- * and a side queue panel. Renders ONLY {@link PlaybackState} from
- * {@link MusicPlayerManager} — never fakes progress.
+ * bottom transport row with a D-pad-friendly seek bar, shuffle/repeat.
+ * The queue button opens the dedicated {@link QueueActivity} (Milestone E).
+ * Renders ONLY {@link PlaybackState} from {@link MusicPlayerManager} —
+ * never fakes progress.
  */
 public class NowPlayingActivity extends AppCompatActivity {
 
@@ -59,15 +56,9 @@ public class NowPlayingActivity extends AppCompatActivity {
     private ImageButton nextBtn;
     private ImageButton repeatBtn;
     private ImageButton queueBtn;
-    private View queuePanel;
-    private TextView queueEmpty;
-    private RecyclerView queueList;
-    private Button queueClose;
 
-    private QueueAdapter queueAdapter;
     private final Handler tick = new Handler(Looper.getMainLooper());
     private boolean userSeeking;
-    private boolean queueOpen;
 
     private final MusicPlayerManager.Listener stateListener = this::render;
 
@@ -84,6 +75,7 @@ public class NowPlayingActivity extends AppCompatActivity {
                 android.util.Log.d("PlaybackTick",
                         "pos=" + (st.positionMs / 1000)
                                 + " status=" + st.status
+                                + " cqsize=" + manager.getTimelineCount()
                                 + " qsize=" + st.queueSize
                                 + " title=" + st.title);
             }
@@ -114,18 +106,6 @@ public class NowPlayingActivity extends AppCompatActivity {
         nextBtn = findViewById(R.id.np_next);
         repeatBtn = findViewById(R.id.np_repeat);
         queueBtn = findViewById(R.id.np_queue_btn);
-        queuePanel = findViewById(R.id.np_queue_panel);
-        queueEmpty = findViewById(R.id.np_queue_empty);
-        queueList = findViewById(R.id.np_queue_list);
-        queueClose = findViewById(R.id.np_queue_close);
-
-        queueAdapter = new QueueAdapter((position, song) -> {
-            // Real op: jump to a queue position via the same play path.
-            java.util.List<Song> queue = manager.getQueue();
-            manager.play(song, queue);
-        });
-        queueList.setLayoutManager(new LinearLayoutManager(this));
-        queueList.setAdapter(queueAdapter);
 
         playBtn.setOnClickListener(v -> manager.togglePlayPause());
         prevBtn.setOnClickListener(v -> manager.previous());
@@ -136,11 +116,8 @@ public class NowPlayingActivity extends AppCompatActivity {
         });
         repeatBtn.setOnClickListener(v -> manager.cycleRepeat());
         retryBtn.setOnClickListener(v -> manager.retry());
-        queueBtn.setOnClickListener(v -> toggleQueue(!queueOpen));
-        queueClose.setOnClickListener(v -> {
-            toggleQueue(false);
-            queueBtn.requestFocus();
-        });
+        // Milestone E: the queue button opens the dedicated queue screen.
+        queueBtn.setOnClickListener(v -> QueueActivity.open(this));
 
         seek.setMax(1000);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -192,36 +169,6 @@ public class NowPlayingActivity extends AppCompatActivity {
         manager.removeListener(stateListener);
         tick.removeCallbacks(ticker);
         super.onStop();
-    }
-
-    @Override
-    public void onBackPressed() {
-        // BACK closes the queue panel first; only then leaves the screen.
-        if (queueOpen) {
-            toggleQueue(false);
-            queueBtn.requestFocus();
-            return;
-        }
-        super.onBackPressed();
-    }
-
-    private void toggleQueue(boolean open) {
-        queueOpen = open;
-        queuePanel.setVisibility(open ? View.VISIBLE : View.GONE);
-        if (open) {
-            render(manager.getState());
-            // CI asserts panel state from logcat (uiautomator cannot dump
-            // while position text ticks).
-            android.util.Log.d("NowPlaying",
-                    "queue panel shown rows=" + queueAdapter.getItemCount());
-            if (queueAdapter.getItemCount() > 0) {
-                queueList.requestFocus();
-            } else {
-                queueClose.requestFocus();
-            }
-        } else {
-            android.util.Log.d("NowPlaying", "queue panel hidden");
-        }
     }
 
     // Dedupe caches: re-setting identical text/icons every tick fires
@@ -364,9 +311,6 @@ public class NowPlayingActivity extends AppCompatActivity {
         if (s.queueSize != lastQueueSize || s.queueIndex != lastQueueIndex) {
             lastQueueSize = s.queueSize;
             lastQueueIndex = s.queueIndex;
-            queueAdapter.submit(manager.getQueue(), s.queueIndex);
-            queueEmpty.setVisibility(queueAdapter.getItemCount() == 0
-                    ? View.VISIBLE : View.GONE);
         }
     }
 }
