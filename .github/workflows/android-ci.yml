@@ -1553,6 +1553,7 @@ jobs:
           fi
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-25-queue-songs.png
           echo "::notice::shot-25 ok ($(stat -c%s shot-25-queue-songs.png) bytes)"
+          echo "::notice::Q phase A ok"
 
           # --- Phase B: back to shell, reopen from the mini-player ---
           timeout 15 "$ADB_BIN" shell input keyevent 4
@@ -1589,6 +1590,7 @@ jobs:
           esac
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-26-queue-current.png
           echo "::notice::shot-26 ok ($(stat -c%s shot-26-queue-current.png) bytes)"
+          echo "::notice::Q phase B ok"
 
           # --- Phase C: first upcoming row focused ---
           dump_ui
@@ -1602,6 +1604,7 @@ jobs:
           esac
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-27-queue-focused.png
           echo "::notice::shot-27 ok ($(stat -c%s shot-27-queue-focused.png) bytes)"
+          echo "::notice::Q phase C ok"
 
           # --- Phase D: reorder mode (rail -> Atur urutan -> move -> save) ---
           timeout 15 "$ADB_BIN" shell input keyevent 21
@@ -1638,6 +1641,7 @@ jobs:
           echo "::notice::Q: $RMOV"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-28-reorder-mode.png
           echo "::notice::shot-28 ok ($(stat -c%s shot-28-reorder-mode.png) bytes)"
+          echo "::notice::Q phase D ok"
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 0.7
           RCNF=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'reorder confirmed entry=' | tail -1)
@@ -1645,8 +1649,13 @@ jobs:
             echo "::error::Q: reorder ENTER did not confirm"
             exit 1
           fi
-          dump_ui
-          FID=$(get_focus)
+          FID=""
+          for _r in 1 2 3 4 5 6; do
+            dump_ui
+            FID=$(get_focus)
+            case "$FID" in *queue_row) break ;; esac
+            sleep 0.5
+          done
           case "$FID" in
             *queue_row) echo "::notice::Q: focus restored to moved row" ;;
             *) echo "::error::Q: focus not on moved row after confirm (got '$FID')"; exit 1 ;;
@@ -1678,12 +1687,18 @@ jobs:
             echo "::error::Q: post-remove mismatch qsize=$QS cqsize=$QC"
             exit 1
           fi
-          dump_ui
-          FID=$(get_focus)
+          FID=""
+          for _r in 1 2 3 4 5 6; do
+            dump_ui
+            FID=$(get_focus)
+            case "$FID" in *queue_row) break ;; esac
+            sleep 0.5
+          done
           case "$FID" in
             *queue_row) echo "::notice::Q: focus on neighbour row after remove" ;;
             *) echo "::error::Q: focus lost after remove (got '$FID')"; exit 1 ;;
           esac
+          echo "::notice::Q phase E ok"
 
           # --- Phase F: clear upcoming with confirmation dialog ---
           timeout 15 "$ADB_BIN" shell input keyevent 21
@@ -1698,10 +1713,23 @@ jobs:
           timeout 15 "$ADB_BIN" shell input keyevent 23
           sleep 1.2
           DWIN=$(win_focus)
+          DOK=""
           case "$DWIN" in
-            *AlertDialog*) ;;
-            *) echo "::error::Q: clear confirmation dialog not focused (got '$DWIN')"; exit 1 ;;
+            *AlertDialog*|*Dialog*) DOK=1 ;;
           esac
+          if [ -z "$DOK" ]; then
+            # Dialog window names vary across Android versions — fall back
+            # to the a11y dump: the confirm button text proves the dialog.
+            dump_ui
+            if grep -q 'Bersihkan' /tmp/uidump.xml 2>/dev/null; then
+              DOK=1
+            fi
+          fi
+          if [ -z "$DOK" ]; then
+            echo "::error::Q: clear confirmation dialog not focused (got '$DWIN')"
+            exit 1
+          fi
+          echo "::notice::Q phase F dialog ok"
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-29-clear-confirm.png
           echo "::notice::shot-29 ok ($(stat -c%s shot-29-clear-confirm.png) bytes)"
           timeout 15 "$ADB_BIN" shell input keyevent 23

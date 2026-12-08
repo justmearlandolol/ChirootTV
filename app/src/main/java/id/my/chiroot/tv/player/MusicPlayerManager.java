@@ -398,15 +398,18 @@ public final class MusicPlayerManager {
         if (pos < 0 || pos <= queue.index()) {
             return false; // unknown or current/absent
         }
-        queue.removeAt(pos);
+        // Mutate the controller FIRST while both timelines still have the
+        // same size — mutating the queue first makes ensureTimelineAligned()
+        // see a bogus count mismatch and do a full (rebuffering) rebuild.
         if (controller != null && preparedOnce) {
-            if (!ensureTimelineAligned()) {
-                return true;
-            }
-            if (pos < controller.getMediaItemCount()) {
+            int cur = controller.getCurrentMediaItemIndex();
+            if (pos < controller.getMediaItemCount() && pos != cur) {
                 controller.removeMediaItem(pos);
+            } else if (controller.getMediaItemCount() != queue.size()) {
+                ensureTimelineAligned();
             }
         }
+        queue.removeAt(pos);
         publish();
         return true;
     }
@@ -473,19 +476,23 @@ public final class MusicPlayerManager {
      * @return number of removed upcoming entries (0 when nothing to clear).
      */
     public int clearUpcoming() {
-        int n = queue.clearUpcoming();
-        if (n <= 0) {
+        if (queue.index() < 0 || queue.index() >= queue.size() - 1) {
             return 0;
         }
+        // Controller first (same count on both sides), then the queue —
+        // avoids the count-mismatch false positive in ensureTimelineAligned.
         if (controller != null && preparedOnce) {
-            if (!ensureTimelineAligned()) {
-                return n;
-            }
             int cur = controller.getCurrentMediaItemIndex();
             if (cur + 1 < controller.getMediaItemCount()) {
                 controller.removeMediaItems(cur + 1,
                         controller.getMediaItemCount());
+            } else if (controller.getMediaItemCount() != queue.size()) {
+                ensureTimelineAligned();
             }
+        }
+        int n = queue.clearUpcoming();
+        if (n <= 0) {
+            return 0;
         }
         publish();
         return n;

@@ -181,13 +181,24 @@ public class QueueAdapter extends RecyclerView.Adapter<QueueAdapter.Holder> {
             return;
         }
         rv.scrollToPosition(p);
+        // A notify-driven rebuild re-creates holders on the next layout
+        // pass; rv.post can run BEFORE that pass, in which case the holder
+        // is null and focus would be dropped. Retry once after layout.
         rv.post(() -> {
             RecyclerView.ViewHolder vh = rv.findViewHolderForAdapterPosition(p);
             if (vh != null) {
                 vh.itemView.requestFocus();
-            } else {
-                rv.requestFocus();
+                return;
             }
+            rv.postDelayed(() -> {
+                RecyclerView.ViewHolder vh2 =
+                        rv.findViewHolderForAdapterPosition(p);
+                if (vh2 != null) {
+                    vh2.itemView.requestFocus();
+                } else {
+                    rv.requestFocus();
+                }
+            }, 120);
         });
     }
 

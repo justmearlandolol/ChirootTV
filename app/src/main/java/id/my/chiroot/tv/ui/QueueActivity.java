@@ -277,17 +277,28 @@ public class QueueActivity extends AppCompatActivity {
         }
         String gone = selectedEntryId;
         int pos = adapter.positionOf(gone);
+        int countBefore = adapter.getItemCount();
+        // Pre-compute the neighbour that will take the focus, and store it
+        // BEFORE removeFromQueue(): the publish inside it rebuilds the list
+        // synchronously, and that rebuild refocuses selectedEntryId — it
+        // must already point at a row that still exists, otherwise focus
+        // is dropped for good.
+        String next = null;
+        if (pos >= 0 && pos < countBefore - 1) {
+            next = adapter.entryIdAt(pos + 1); // slides into slot `pos`
+        } else if (countBefore > 1 && pos > 0) {
+            next = adapter.entryIdAt(pos - 1); // last row: previous slides up
+        }
+        selectedEntryId = next;
         if (!manager.removeFromQueue(gone)) {
+            selectedEntryId = gone; // nothing changed — restore selection
             return;
         }
         // removeFromQueue published a new revision → render() already
         // rebuilt the list synchronously; just restore focus.
         android.util.Log.d(TAG, "removed entry=" + gone
                 + " rows=" + adapter.getItemCount());
-        if (adapter.getItemCount() > 0) {
-            String next = adapter.entryIdAt(
-                    Math.min(pos, adapter.getItemCount() - 1));
-            selectedEntryId = next;
+        if (next != null) {
             focusEntry(next);
         } else {
             selectedEntryId = null;
