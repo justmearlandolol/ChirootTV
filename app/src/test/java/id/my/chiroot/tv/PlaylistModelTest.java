@@ -69,9 +69,9 @@ public class PlaylistModelTest {
             throws Exception {
         // E.1 Bug 1: shuffled wire order must always sort to the same
         // sequence (position → added_at → id), refresh after refresh.
-        String a = item("iC", 2, "Third");
-        String b = item("iA", 0, "First");
-        String c = item("iB", 1, "Second");
+        String a = item("iC", 2, "Third").toString();
+        String b = item("iA", 0, "First").toString();
+        String c = item("iB", 1, "Second").toString();
         Playlist first = Playlist.fromJson(new JSONObject(
                 "{\"id\":\"p5\",\"name\":\"X\",\"visibility\":\"public\","
                         + "\"playlist_items\":[" + a + "," + b + "," + c + "]}"));
