@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew --no-daemon assembleDebug testDebugUnitTest 2>&1 | tee gradle-output.log
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest 2>&1 | tee gradle-output.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             # Put test details FIRST: GitHub caps annotations, while Gradle's
@@ -56,6 +56,13 @@ jobs:
         with:
           name: chiroot-tv-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Android runtime-test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: chiroot-tv-debug-test-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
 
       # APK inspection — do not trust Gradle alone: verify the FINAL merged
@@ -175,6 +182,12 @@ jobs:
         with:
           name: chiroot-tv-debug-apk
           path: apk
+
+      - name: Download Android runtime-test APK
+        uses: actions/download-artifact@v4
+        with:
+          name: chiroot-tv-debug-test-apk
+          path: test-apk
 
       - name: Cache emulator system image
         uses: actions/cache@v4
@@ -306,6 +319,31 @@ jobs:
             exit 1
           fi
           echo "::notice::Emulator boot OK"
+
+      - name: Reproduce artwork-loader crash on Android runtime
+        shell: bash
+        run: |
+          set +e
+          timeout 120 "$ADB_BIN" install -r test-apk/app-debug-androidTest.apk
+          install_code=$?
+          if [ "$install_code" -ne 0 ]; then
+            echo "::error::Could not install Android runtime-test APK (exit $install_code)"
+            exit "$install_code"
+          fi
+          timeout 120 "$ADB_BIN" shell am instrument -w -r \
+            -e class id.my.chiroot.tv.util.CoverLoaderRuntimeTest \
+            id.my.chiroot.tv.test/androidx.test.runner.AndroidJUnitRunner \
+            2>&1 | tee cover-loader-runtime-test.log
+          test_code=${PIPESTATUS[0]}
+          timeout 30 "$ADB_BIN" logcat -d -v time > cover-loader-runtime-logcat.txt 2>/dev/null
+          if [ "$test_code" -ne 0 ]; then
+            echo "::error::Runtime cover-loader regression reproduced (exit $test_code)"
+            grep -nE "IllegalArgumentException|CoverLoader|FATAL EXCEPTION|OutOfMemoryError|Fatal signal" \
+              cover-loader-runtime-test.log cover-loader-runtime-logcat.txt 2>/dev/null \
+              | head -80 | while IFS= read -r l; do echo "::error::$l"; done
+            exit "$test_code"
+          fi
+          echo "::notice::Android runtime cover-loader regression passed"
 
       - name: Capture screens
         shell: bash

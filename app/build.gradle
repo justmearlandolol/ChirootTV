@@ -13,6 +13,7 @@ android {
         applicationId "id.my.chiroot.tv"
         minSdk 24
         targetSdk 34
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         versionCode 7
         versionName "1.0.0-mvp7"
 
@@ -87,4 +88,9 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     // Real org.json for JVM unit tests (android.jar stubs throw).
     testImplementation 'org.json:json:20240303'
+
+    // Runtime regression tests for Android framework behavior that JVM
+    // android.jar stubs cannot reproduce (for example View keyed tags).
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }
