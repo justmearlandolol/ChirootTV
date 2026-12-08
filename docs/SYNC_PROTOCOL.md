@@ -1,6 +1,8 @@
 # Chiroot TV ↔ HP — Realtime Sync Protocol (Phone-as-Remote)
 
-Status: **RENCANA — belum dieksekusi ke database.** Migrasi bersifat aditif (tanpa mengubah tabel/policy yang ada, tanpa data dihapus). Menunggu persetujuan owner sebelum apply via Supabase connector.
+Status: **v1 historical proposal — never executed.** It uses an account-JWT trust model and must **not** be deployed. The reviewed v2 device-bound authorization design is [`SYNC_PROTOCOL_DEVICE_BOUND.md`](SYNC_PROTOCOL_DEVICE_BOUND.md); its SQL/Edge Function review artifacts are under [`docs/review/`](review/). Both remain pending explicit production approval.
+
+> **Historical material below:** references to a “ready” migration, account-only policies, or `v1` QR payloads document the rejected proposal only. They are not current implementation instructions. Use the v2 package above for review.
 
 Prinsip prompt yang dipenuhi:
 - **TV authoritative**: playback nyata hanya di TV (Media3). HP mengirim perintah, tidak memutar lagu sendiri saat mengontrol TV.
