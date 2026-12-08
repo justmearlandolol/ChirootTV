@@ -131,19 +131,29 @@ public final class ChirootApi {
             q.append("&or=(name.ilike.*").append(enc(search))
                     .append("*,creator_name.ilike.*").append(enc(search)).append("*)");
         }
-        return q.toString();
+        return q.append(PLAYLIST_ITEMS_ORDER).toString();
     }
 
     /** Website refreshMyPlaylists: playlists owned by the caller. */
     public static String myPlaylistsQuery(String uid) {
         return PLAYLISTS + "?select=" + PL_SELECT
                 + "&owner_id=eq." + enc(uid)
-                + "&order=created_at.desc,id.desc";
+                + "&order=created_at.desc,id.desc"
+                + PLAYLIST_ITEMS_ORDER;
     }
 
-    /** Website refreshPlaylistDetail: single row with embedded items. */
+    /**
+     * PostgREST embedded-relation ordering. This is intentionally repeated
+     * on every playlist query: {@link Playlist#fromJson(JSONObject)} applies
+     * the same position → added_at → id rule as a client-side integrity
+     * check, rather than relying on unspecified embed order.
+     */
+    private static final String PLAYLIST_ITEMS_ORDER =
+            "&playlist_items.order=position.asc,added_at.asc,id.asc";
+
     public static String playlistDetailQuery(String playlistId) {
-        return PLAYLISTS + "?select=" + PL_SELECT + "&id=eq." + enc(playlistId);
+        return PLAYLISTS + "?select=" + PL_SELECT + "&id=eq." + enc(playlistId)
+                + PLAYLIST_ITEMS_ORDER;
     }
 
     /** Own profile row (Settings → Akun). */
@@ -291,6 +301,12 @@ public final class ChirootApi {
         }
     }
 
+    /** True only when both values are actual non-empty database identifiers. */
+    public static boolean hasPlaylistItemIdentifiers(String itemId, String playlistId) {
+        return itemId != null && !itemId.isEmpty()
+                && playlistId != null && !playlistId.isEmpty();
+    }
+
     /**
      * Pure DELETE path for one playlist entry. Both ids are database
      * identifiers (never UI positions) — an empty id would produce a
@@ -299,14 +315,13 @@ public final class ChirootApi {
      */
     public static String removePlaylistItemPath(String itemId, String playlistId) {
         return "/rest/v1/playlist_items?id=eq." + enc(itemId)
-                + "&playlist_id=" + enc(playlistId);
+                + "&playlist_id=eq." + enc(playlistId);
     }
 
     /** Website remove-from-playlist: DELETE playlist_items?id=eq.X&amp;playlist_id=eq.Y. */
     public static void removePlaylistItem(String itemId, String playlistId,
                                           String bearer, final DoneCallback cb) {
-        if (itemId == null || itemId.isEmpty()
-                || playlistId == null || playlistId.isEmpty()) {
+        if (!hasPlaylistItemIdentifiers(itemId, playlistId)) {
             // Never send a malformed filter — fail fast without a request.
             cb.onDone(false, "Identitas entri playlist tidak valid.");
             return;

@@ -14,6 +14,7 @@ import id.my.chiroot.tv.auth.AuthManager;
 import id.my.chiroot.tv.auth.Session;
 import id.my.chiroot.tv.data.ChirootApi;
 import id.my.chiroot.tv.data.Playlist;
+import id.my.chiroot.tv.data.PlaylistRemovalGate;
 import id.my.chiroot.tv.data.Song;
 import id.my.chiroot.tv.player.MusicPlayerManager;
 
@@ -24,6 +25,12 @@ import id.my.chiroot.tv.player.MusicPlayerManager;
  * (DELETE playlist_items?id=…&playlist_id=…). Guests get a sign-in prompt.
  */
 final class SongActions {
+
+    // One DELETE at a time per immutable playlist_items.id. The screen does
+    // not optimistically remove a row, so this prevents repeated D-pad
+    // ENTER actions from issuing duplicate requests while it remains shown.
+    private static final PlaylistRemovalGate PLAYLIST_REMOVAL_GATE =
+            new PlaylistRemovalGate();
 
     private SongActions() {
     }
@@ -151,10 +158,19 @@ final class SongActions {
                 && item.id != null && !item.id.isEmpty()
                 && session.userId.equals(playlist.ownerId)) {
             labels.add(fragment.getString(R.string.action_remove_playlist));
-            actions.add(() -> ChirootApi.removePlaylistItem(
-                    item.id, playlist.id, session.accessToken,
-                    (ok, message) -> fragment.requireActivity()
-                            .runOnUiThread(() -> {
+            actions.add(() -> {
+                if (!PLAYLIST_REMOVAL_GATE.tryStart(item.id)) {
+                    return; // request already in flight; never double-delete
+                }
+                ChirootApi.removePlaylistItem(item.id, playlist.id,
+                        session.accessToken, (ok, message) -> {
+                            // Release for retry before any UI work, even if
+                            // the fragment was detached while the request ran.
+                            PLAYLIST_REMOVAL_GATE.finish(item.id);
+                            if (!fragment.isAdded()) {
+                                return;
+                            }
+                            fragment.requireActivity().runOnUiThread(() -> {
                                 if (!fragment.isAdded()) {
                                     return;
                                 }
@@ -163,10 +179,15 @@ final class SongActions {
                                 } else {
                                     toastStr(fragment, fail(fragment, message));
                                 }
+                                // No optimistic list mutation: reload only
+                                // after success. Failure leaves every row and
+                                // the player queue untouched.
                                 if (ok && onChanged != null) {
                                     onChanged.run();
                                 }
-                            })));
+                            });
+                        });
+            });
         }
 
         labels.add(fragment.getString(R.string.action_cancel));

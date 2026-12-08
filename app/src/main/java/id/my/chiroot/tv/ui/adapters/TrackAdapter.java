@@ -62,7 +62,20 @@ public class TrackAdapter extends RecyclerView.Adapter<TrackAdapter.VH> {
 
     @Override
     public long getItemId(int position) {
-        return items.get(position).id.hashCode();
+        Playlist.Item item = items.get(position);
+        // E.1 Bug 2: an old/malformed response without playlist_items.id
+        // must not make every row return 0 (RecyclerView stable-ID
+        // collision). The normal path is the entry UUID selected by
+        // PL_SELECT; the fallback is display identity only, never a DB id
+        // and never used for DELETE.
+        if (item != null && item.id != null && !item.id.isEmpty()) {
+            return item.id.hashCode();
+        }
+        String songId = item == null || item.songId == null ? "" : item.songId;
+        String addedAt = item == null || item.addedAt == null ? "" : item.addedAt;
+        long playlistPosition = item == null ? position : item.position;
+        return ("unidentified:" + songId + ':' + addedAt + ':' + playlistPosition)
+                .hashCode();
     }
 
     @NonNull

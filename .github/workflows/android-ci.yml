@@ -933,23 +933,55 @@ jobs:
           fi
           echo "::notice::S1: menu open while playing - playback continues"
 
-          # test4: Tambah ke antrean (guest item idx 2)
+          # E.1: Tambah ke antrean must update only the upcoming Media3
+          # timeline. It must not prepare/restart the active item, pause,
+          # or reset its position (guest item idx 2).
           Q0=$(tick_qsize)
+          ADD_POS0=$(tick_pos)
+          ADD_STATUS0=$(tick_status)
           select_menu_item 2 "Tambah ke antrean"
           timeout 15 "$ADB_BIN" shell input keyevent 23
-          sleep 2
+          sleep 0.8
+          ADD_STATUS1=$(tick_status)
+          ADD_POS1=$(tick_pos)
+          sleep 1.5
           Q1=$(tick_qsize)
-          echo "qsize $Q0 -> $Q1"
+          ADD_POS2=$(tick_pos)
+          echo "queue-add: qsize $Q0 -> $Q1, pos $ADD_POS0 -> $ADD_POS1 -> $ADD_POS2, status $ADD_STATUS0 -> $ADD_STATUS1"
           if [ -z "$Q0" ] || [ -z "$Q1" ] || [ "$Q1" -le "$Q0" ]; then
             echo "::error::add-to-queue did not grow the queue ($Q0 -> $Q1)"
             exit 1
           fi
-          echo "::notice::S1: add-to-queue ok ($Q0 -> $Q1)"
+          if [ "$ADD_STATUS0" != "PLAYING" ] || [ "$ADD_STATUS1" != "PLAYING" ] \
+              || [ -z "$ADD_POS0" ] || [ -z "$ADD_POS1" ] || [ -z "$ADD_POS2" ] \
+              || [ "$ADD_POS1" -lt "$ADD_POS0" ] || [ "$ADD_POS2" -le "$ADD_POS1" ]; then
+            echo "::error::add-to-queue interrupted or restarted playback (pos $ADD_POS0->$ADD_POS1->$ADD_POS2 status $ADD_STATUS0->$ADD_STATUS1)"
+            exit 1
+          fi
+          echo "::notice::S1: queue add preserved active playback"
           FID=$(get_focus)
           case "$FID" in
             *song_menu_dot) echo "::notice::S1: focus back on dot after action" ;;
             *) echo "::error::focus lost after sheet action (got '$FID')"; exit 1 ;;
           esac
+          # A deliberately separate second request (past the 700 ms
+          # accidental-double-ENTER debounce) covers consecutive queue adds.
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          select_menu_item 2 "Tambah ke antrean"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          Q2=$(tick_qsize)
+          ADD_STATUS2=$(tick_status)
+          ADD_POS3=$(tick_pos)
+          echo "queue-add second: qsize $Q1 -> $Q2, pos $ADD_POS2 -> $ADD_POS3, status $ADD_STATUS2"
+          if [ -z "$Q2" ] || [ "$Q2" -le "$Q1" ] \
+              || [ "$ADD_STATUS2" != "PLAYING" ] || [ -z "$ADD_POS3" ] \
+              || [ "$ADD_POS3" -le "$ADD_POS2" ]; then
+            echo "::error::consecutive queue add interrupted/restarted playback (qsize $Q1->$Q2 pos $ADD_POS2->$ADD_POS3 status $ADD_STATUS2)"
+            exit 1
+          fi
+          echo "::notice::S1: consecutive queue add preserved active playback"
 
           # test3: menu Putar on ANOTHER card switches the playing song
           timeout 15 "$ADB_BIN" shell input keyevent 21

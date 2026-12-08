@@ -63,7 +63,8 @@ public class ChirootApiTest {
     @Test
     public void publicPlaylists_ordersAndSearch() {
         assertEquals("/rest/v1/playlists?select=" + ChirootApi.PL_SELECT
-                + "&visibility=eq.public&order=created_at.desc,id.desc",
+                + "&visibility=eq.public&order=created_at.desc,id.desc"
+                + "&playlist_items.order=position.asc,added_at.asc,id.asc",
                 ChirootApi.publicPlaylistsQuery("newest", ""));
         assertTrue(ChirootApi.publicPlaylistsQuery("oldest", "")
                 .contains("&order=created_at.asc,id.asc"));
@@ -77,13 +78,16 @@ public class ChirootApiTest {
     public void myPlaylists_filtersOwner() {
         String q = ChirootApi.myPlaylistsQuery("u2");
         assertEquals("/rest/v1/playlists?select=" + ChirootApi.PL_SELECT
-                + "&owner_id=eq.u2&order=created_at.desc,id.desc", q);
+                        + "&owner_id=eq.u2&order=created_at.desc,id.desc"
+                        + "&playlist_items.order=position.asc,added_at.asc,id.asc", q);
     }
 
     @Test
-    public void playlistDetail_filtersById() {
+    public void playlistDetail_filtersById_andOrdersEmbeddedItems() {
         assertEquals("/rest/v1/playlists?select=" + ChirootApi.PL_SELECT
-                + "&id=eq.pl-9", ChirootApi.playlistDetailQuery("pl-9"));
+                        + "&id=eq.pl-9"
+                        + "&playlist_items.order=position.asc,added_at.asc,id.asc",
+                ChirootApi.playlistDetailQuery("pl-9"));
     }
 
     @Test
@@ -98,12 +102,20 @@ public class ChirootApiTest {
     @Test
     public void removePlaylistItemPath_usesDatabaseIds() {
         // E.1 Bug 2: the DELETE filter carries entry + playlist database
-        // ids (never UI positions), URL-encoded.
+        // ids (never UI positions), both in explicit PostgREST eq filters.
         assertEquals("/rest/v1/playlist_items?id=eq.item-1"
                         + "&playlist_id=eq.pl-1",
                 ChirootApi.removePlaylistItemPath("item-1", "pl-1"));
         assertTrue(ChirootApi.removePlaylistItemPath("a b", "c")
                 .contains("id=eq.a%20b"));
+    }
+
+    @Test
+    public void removePlaylistItem_rejectsMissingDatabaseIdentifier() {
+        assertTrue(ChirootApi.hasPlaylistItemIdentifiers("item-1", "pl-1"));
+        assertTrue(!ChirootApi.hasPlaylistItemIdentifiers("", "pl-1"));
+        assertTrue(!ChirootApi.hasPlaylistItemIdentifiers("item-1", ""));
+        assertTrue(!ChirootApi.hasPlaylistItemIdentifiers(null, "pl-1"));
     }
 
     @Test
