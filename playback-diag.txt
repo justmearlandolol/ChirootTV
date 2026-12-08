@@ -1,19 +1,28 @@
-=== diag e6d2e0b405626c5ebb52dc16a8f65288c1ddf8f8 2026-12-08T12:15:07Z ===
+=== diag 711098b216914d1f4392195ebafaf80bae3c096e 2026-12-08T12:19:56Z ===
 --- focus ---
-  mCurrentFocus=Window{3b521ea u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
-  mFocusedApp=AppWindowToken{ba39700 token=Token{e9f3983 ActivityRecord{4bf9832 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t5}}}
-    mFocusedApp=Token{e9f3983 ActivityRecord{4bf9832 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t5}}
+  mCurrentFocus=Window{e13eae8 u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+  mFocusedApp=AppWindowToken{c1a8c0 token=Token{1877a43 ActivityRecord{89163f2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t5}}}
+    mFocusedApp=Token{1877a43 ActivityRecord{89163f2 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t5}}
 --- uiautomator ---
 
 --- dumperr ---
 --- fiderr ---
 --- fail screenshot ---
-png bytes: 569127
+png bytes: 582893
 --- service records ---
 ACTIVITY MANAGER SERVICES (dumpsys activity services)
   (nothing)
 --- app/media3 logcat ---
-12-08 12:14:54.758  1979  1979 D MediaSessionService: Global priority session is changed from null to com.android.server.telecom/HeadsetMediaButton (userId=0)
-12-08 12:15:00.805  1979  2027 V BackupManagerService: restoreAtInstall pkg=id.my.chiroot.tv.test token=1 restoreSet=0
-12-08 12:15:02.481  1979  2239 W ActivityManager: Unable to find instrumentation target package: id.my.chiroot.tv
-12-08 12:15:02.587  1979  3426 I ActivityManager: Failure reporting to instrumentation watcher: comp=ComponentInfo{id.my.chiroot.tv.test/androidx.test.runner.AndroidJUnitRunner} results=Bundle[{id=ActivityManagerService, Error=Unable to find instrumentation target package: id.my.chiroot.tv}]
+12-08 12:19:51.411  1977  1977 D MediaSessionService: Global priority session is changed from null to com.android.server.telecom/HeadsetMediaButton (userId=0)
+12-08 12:19:54.078  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.android.musicfx/.Compatibility$Receiver
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.apps.enterprise.dmagent/.AppUpdateReceiver
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.gms/.games.chimera.GamesSystemBroadcastReceiverProxy
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.gms/.gass.chimera.PackageChangeBroadcastReceiver
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.googlequicksearchbox/com.google.android.apps.gsa.googlequicksearchbox.GelStubAppWatcher
+12-08 12:19:54.084  1977  2005 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 (has extras) } to com.google.android.ims/.receivers.RcsAutoStartReceiver
+12-08 12:19:54.824  1977  2242 W ActivityManager: Unable to find instrumentation target package: id.my.chiroot.tv
+12-08 12:19:54.962  1977  3154 I ActivityManager: Failure reporting to instrumentation watcher: comp=ComponentInfo{id.my.chiroot.tv.test/androidx.test.runner.AndroidJUnitRunner} results=Bundle[{id=ActivityManagerService, Error=Unable to find instrumentation target package: id.my.chiroot.tv}]
+12-08 12:19:59.707  2546  3215 I ChromeSync: [Sync,SyncIntentOperation] Handling the intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:id.my.chiroot.tv.test flg=0x4000010 cmp=com.google.android.gms/.chimera.GmsIntentOperationService (has extras) }.
+12-08 12:19:59.715  2546  2680 I FontLog : Package id.my.chiroot.tv.test has no metadata [CONTEXT service_id=132 ]
