@@ -1,16 +1,16 @@
 # Phase E Report — Advanced Queue Management
 
 **Status: automated CI GREEN · physical-TV verification PENDING (owner)**
-**Head: `b94bf36` (branched from `558506d`) · versionCode 5 · versionName `1.0.0-mvp5`**
-**Green run: [`48007677144`](https://github.com/justmearlandolol/ChirootTV/actions/runs/48007677144)** — Build & unit test 2m0s ✅ · Emulator 9m2s ✅ (PR run `48007683985` also green on the same SHA; PR #1 remains OPEN/unmerged)
+**Head: `11f86d7` (branched from `558506d`) · versionCode 5 · versionName `1.0.0-mvp5`**
+**Green runs: [`48007677144`](https://github.com/justmearlandolol/ChirootTV/actions/runs/48007677144) (queue phase first full pass, Build 2m0s + Emulator 9m2s ✅) → [`48013590061`](https://github.com/justmearlandolol/ChirootTV/actions/runs/48013590061) (head `11f86d7`, Build 1m52s + Emulator 8m32s ✅; matching PR runs green on the same SHAs). PR #1 remains OPEN/unmerged.
 
 ---
 
 ## 1. APK
 
 - **https://raw.githubusercontent.com/justmearlandolol/ChirootTV/ci-artifacts/ChirootTV-debug.apk**
-- Build SHA `b94bf36` · 9,384,490 bytes · versionCode **5** · versionName **1.0.0-mvp5** · media3 1.4.1
-- Published by the green run's "Publish APK to ci-artifacts branch" step (branch `ci-artifacts`, commit `f907bd7`).
+- Tracks the branch head's green build (head `11f86d7`, ~9.4 MB) · versionCode **5** · versionName **1.0.0-mvp5** · media3 1.4.1
+- Published by each green run's "Publish APK to ci-artifacts branch" step (branch `ci-artifacts`, latest commit `c254dbc`). App code is identical across the E commits after `b94bf36` (only docs/CI changed).
 
 ## 2. Modified / added files (E scope, `558506d..b94bf36` — 19 files, +2,376/−220)
 
