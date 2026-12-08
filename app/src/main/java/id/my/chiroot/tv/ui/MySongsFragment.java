@@ -102,18 +102,31 @@ public class MySongsFragment extends Fragment {
             }
         });
 
-        Session session = AuthManager.get(requireContext()).current();
-        if (session == null) {
-            // Website refreshSongs() parity: My Songs requires an account.
-            stats.setVisibility(View.GONE);
-            playlistHeader.setVisibility(View.GONE);
-            playlistsRow.setVisibility(View.GONE);
-            stateAction.setVisibility(View.VISIBLE);
-            state.setVisibility(View.VISIBLE);
-            state.setText(R.string.mysongs_need_account);
-            return;
-        }
-        load(session);
+        AuthManager.get(requireContext()).ensureFreshToken((fresh, error) -> {
+            if (!isAdded()) {
+                return;
+            }
+            if (error != null && fresh != null) {
+                stats.setVisibility(View.GONE);
+                playlistHeader.setVisibility(View.GONE);
+                playlistsRow.setVisibility(View.GONE);
+                stateAction.setVisibility(View.VISIBLE);
+                state.setVisibility(View.VISIBLE);
+                state.setText(error);
+                return;
+            }
+            if (fresh == null) {
+                // Website refreshSongs() parity: My Songs requires an account.
+                stats.setVisibility(View.GONE);
+                playlistHeader.setVisibility(View.GONE);
+                playlistsRow.setVisibility(View.GONE);
+                stateAction.setVisibility(View.VISIBLE);
+                state.setVisibility(View.VISIBLE);
+                state.setText(R.string.mysongs_need_account);
+                return;
+            }
+            load(fresh);
+        });
     }
 
     private MainActivity host() {

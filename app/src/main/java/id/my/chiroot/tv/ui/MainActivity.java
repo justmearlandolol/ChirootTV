@@ -272,16 +272,35 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Returning from background after a long period: refresh an
+        // expiring token now so the next load never sees Expired JWT.
+        AuthManager.get(this).ensureFreshToken((fresh, error) -> {
+            // Fire-and-forget warm-up; loads re-check before requesting.
+        });
+    }
+
     private void bindProfile() {
-        Session session = AuthManager.get(this).current();
         String fallback = getString(R.string.chiroot_user_fallback);
-        if (session == null) {
-            profileInitial.setText("T");
-            profileName.setText(R.string.guest_label);
-            profileSub.setText(R.string.action_sign_in);
-            profileAvatar.setImageDrawable(null);
-            return;
-        }
+        AuthManager.get(this).ensureFreshToken((fresh, error) -> {
+            if (isFinishing()) {
+                return;
+            }
+            if (fresh == null) {
+                profileInitial.setText("T");
+                profileName.setText(R.string.guest_label);
+                profileSub.setText(R.string.action_sign_in);
+                profileAvatar.setImageDrawable(null);
+                return;
+            }
+            bindProfileWithSession(fresh, fallback);
+        });
+    }
+
+    private void bindProfileWithSession(final Session session,
+                                        final String fallback) {
         // Instant honest fallback while both profile fetches run — never email.
         profileInitial.setText("C");
         profileName.setText(fallback);

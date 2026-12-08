@@ -176,15 +176,23 @@ public class PlaylistsFragment extends Fragment {
         search = "";
     }
 
-    private String bearer() {
-        AuthManager auth = AuthManager.get(requireContext());
-        return auth.current() == null ? null : auth.current().accessToken;
-    }
-
     private void load() {
         final int gen = ++generation;
-        Session session = AuthManager.get(requireContext()).current();
+        AuthManager.get(requireContext()).ensureFreshToken((fresh, error) -> {
+            if (gen != generation || !isAdded()) {
+                return;
+            }
+            if (error != null && fresh != null) {
+                state.setVisibility(View.VISIBLE);
+                state.setText(getString(R.string.playlists_error)
+                        + " — " + error);
+                return;
+            }
+            loadWithSession(gen, fresh);
+        });
+    }
 
+    private void loadWithSession(final int gen, final Session session) {
         if (mine && session == null) {
             adapter.replace(new ArrayList<>());
             state.setVisibility(View.VISIBLE);
@@ -227,7 +235,8 @@ public class PlaylistsFragment extends Fragment {
         if (mine) {
             ChirootApi.fetchMyPlaylists(session.userId, session.accessToken, callback);
         } else {
-            ChirootApi.fetchPublicPlaylists("newest", search, bearer(), callback);
+            String bearer = session == null ? null : session.accessToken;
+            ChirootApi.fetchPublicPlaylists("newest", search, bearer, callback);
         }
     }
 

@@ -6,15 +6,37 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
-import id.my.chiroot.tv.net.Http;
+import java.util.List;
+
 import id.my.chiroot.tv.net.Supabase;
 
 /**
- * Session lifecycle: restore on launch, proactive refresh (60s margin —
- * same as the website's {@code caEnsureFreshToken}), PKCE exchange,
- * QR magic-link verification, and sign-out.
+ * Session lifecycle: restore on launch, proactive + reactive refresh
+ * (60s margin — same as the website's {@code caEnsureFreshToken}), PKCE
+ * exchange, QR magic-link verification, and sign-out.
+ *
+ * <p><b>Long-session fix.</b> Supabase access tokens live {@code jwt_exp =
+ * 3600}s (1 hour). Previously the token was only refreshed once, at splash
+ * restore; every later authenticated request reused the in-memory token
+ * until the server rejected it with {@code Expired JWT} / {@code JWT not
+ * found} (~1–2h into a session). Now every authenticated request path goes
+ * through {@link #ensureFreshToken} (proactive) and {@link Supabase} retries
+ * once after a forced refresh on a 401/403 auth rejection (reactive).</p>
+ *
+ * <p><b>Rotation safety.</b> Refresh-token rotation is enabled server-side:
+ * each grant returns a new refresh token and invalidates the old one. All
+ * refreshes are single-flight ({@link TokenRefreshPolicy.Flight}) — concurrent
+ * callers join one network grant instead of racing the same refresh token.
+ * The new pair is persisted as one atomic {@link SessionStore#save} before
+ * any waiter is released, and a refresh result is discarded when the stored
+ * session changed underneath it (logout / fresh login).</p>
+ *
+ * <p><b>Failure handling.</b> Network/5xx refresh failures keep the stored
+ * session untouched (offline must not log the user out); only an explicit
+ * server rejection of the refresh token clears it. Tokens are never logged —
+ * only HTTP codes and outcome kinds.</p>
  */
-public final class AuthManager {
+public final class AuthManager implements Supabase.AuthRefresher {
 
     private static final String TAG = "ChirootAuth";
 
@@ -35,14 +57,41 @@ public final class AuthManager {
         void onDone(Session session, String error);
     }
 
+    /**
+     * Result of {@link #ensureFreshToken}. {@code session == null} means no
+     * usable session (guest, or refresh token rejected). {@code error != null}
+     * means the refresh attempt failed for a non-fatal reason (network/5xx):
+     * the stored session was kept, but callers must NOT treat its access
+     * token as fresh — surface the error instead of issuing the request
+     * with a known-stale token.
+     */
+    public interface FreshCallback {
+        void onDone(Session session, String error);
+    }
+
     private static volatile AuthManager instance;
 
     private final SessionStore store;
-    private Session current;
+    private volatile Session current;
+
+    /** Single-flight: concurrent ensureFreshToken callers share one grant. */
+    private final TokenRefreshPolicy.Flight<FreshCallback> flight =
+            new TokenRefreshPolicy.Flight<>();
+    /** Refresh-token snapshot of the in-flight grant (rotation guard). */
+    private String flightRefreshToken;
+    /**
+     * Monotonic flight generation. A late completion from a superseded
+     * flight (e.g. logout drained it, a new flight started) must not drain
+     * the new flight's waiters — it is discarded instead.
+     */
+    private int flightGeneration;
 
     private AuthManager(Context context) {
         store = SessionStore.get(context.getApplicationContext());
         current = store.load();
+        // Reactive path: Supabase retries a 401/403 auth rejection once
+        // after a forced refresh through this manager.
+        Supabase.setAuthRefresher(this);
     }
 
     public static AuthManager get(Context context) {
@@ -61,78 +110,189 @@ public final class AuthManager {
     }
 
     public boolean isSignedIn() {
-        return current != null && !TextUtils.isEmpty(current.userId);
+        Session s = current;
+        return s != null && !TextUtils.isEmpty(s.userId);
     }
 
     /**
-     * Restore the stored session for the splash screen. Proactively refreshes
-     * when the access token expires within 60 seconds (website parity).
+     * Return a session whose access token is fresh (not expiring within the
+     * 60s margin), refreshing first when necessary. Guests (no session)
+     * complete immediately with {@code session == null} and no network call,
+     * so public-catalog loads never pay for auth.
      */
-    public void restore(final RestoreCallback cb) {
-        Session session = store.load();
-        current = session;
+    public void ensureFreshToken(final FreshCallback cb) {
+        ensureFreshToken(false, cb);
+    }
+
+    /**
+     * @param force refresh even when the token is not expiring soon — used
+     *               after a server-side 401/403 rejection, where the local
+     *               expiry estimate may be wrong (clock skew, server-side
+     *               revocation).
+     */
+    public void ensureFreshToken(final boolean force, final FreshCallback cb) {
+        Session session = current;
         if (session == null) {
-            cb.onDone(RestoreResult.NO_SESSION, null, null);
+            cb.onDone(null, null);
             return;
         }
-        if (!session.isExpiringSoon()) {
-            cb.onDone(RestoreResult.OK, session, null);
+        if (!force && !TokenRefreshPolicy.shouldRefresh(
+                session, System.currentTimeMillis())) {
+            cb.onDone(session, null);
             return;
         }
         if (TextUtils.isEmpty(session.refreshToken)) {
+            // Cannot refresh — drop the unusable session rather than
+            // sending a doomed token on every request.
             store.clear();
             current = null;
-            cb.onDone(RestoreResult.NO_SESSION, null, null);
+            cb.onDone(null, null);
             return;
         }
-        Supabase.refresh(session.refreshToken, (code, body, transportError) -> {
-            if (transportError != null) {
-                // Keep the session — offline launch should not log the user out.
-                cb.onDone(RestoreResult.NETWORK_ERROR, session, transportError);
+        boolean starter = flight.join(cb);
+        if (!starter) {
+            return; // joined the in-flight grant; drained on completion
+        }
+        flightRefreshToken = session.refreshToken;
+        final String refreshToken = session.refreshToken;
+        final int generation = ++flightGeneration;
+        Log.d(TAG, "refreshing access token (force=" + force + ")");
+        Supabase.refresh(refreshToken, (code, body, transportError) -> {
+            onRefreshResult(session, refreshToken, generation, code, body,
+                    transportError);
+        });
+    }
+
+    private void onRefreshResult(Session previous, String usedRefreshToken,
+                                 int generation, int code, JSONObject body,
+                                 String transportError) {
+        if (generation != flightGeneration) {
+            // Superseded flight (logout / newer flight): never drain the
+            // current flight's waiters with a stale result.
+            Log.w(TAG, "stale refresh completion discarded");
+            return;
+        }
+        List<FreshCallback> waiters = flight.drain();
+        boolean rotated = flightRefreshToken != null
+                && flightRefreshToken.equals(usedRefreshToken);
+        flightRefreshToken = null;
+
+        if (transportError != null || code == 0) {
+            // Offline mid-refresh: keep the stored session untouched.
+            Log.w(TAG, "refresh network failure HTTP " + code
+                    + " — session kept");
+            Session kept = current;
+            for (FreshCallback cb : waiters) {
+                cb.onDone(kept, transportError);
+            }
+            return;
+        }
+        if (code >= 200 && code < 300 && body != null
+                && !body.optString("access_token").isEmpty()) {
+            Session refreshed = TokenRefreshPolicy.mergeRefresh(
+                    previous, body, System.currentTimeMillis());
+            // Rotation guard: if logout / a fresh login replaced the
+            // session while the grant was in flight, discard this result
+            // instead of resurrecting the old account's tokens.
+            Session now = current;
+            if (!rotated || now == null
+                    || !usedRefreshToken.equals(now.refreshToken)) {
+                Log.w(TAG, "refresh result discarded (session changed)");
+                for (FreshCallback cb : waiters) {
+                    cb.onDone(now, null);
+                }
                 return;
             }
-            if (code >= 200 && code < 300 && body != null
-                    && !body.optString("access_token").isEmpty()) {
-                Session refreshed = mergeRefresh(session, body);
-                current = refreshed;
-                store.save(refreshed);
-                cb.onDone(RestoreResult.OK, refreshed, null);
-            } else if (code == 400 || code == 401 || code == 403) {
-                // Refresh token invalid/expired/revoked → clean slate.
+            // Atomic persist BEFORE releasing waiters: the new pair is
+            // durable before any request uses the new access token.
+            boolean persisted = store.save(refreshed);
+            current = refreshed;
+            Log.d(TAG, "access token refreshed (persisted=" + persisted + ")");
+            for (FreshCallback cb : waiters) {
+                cb.onDone(refreshed, null);
+            }
+            return;
+        }
+        TokenRefreshPolicy.RefreshFailure failure =
+                TokenRefreshPolicy.classifyRefreshFailure(code, null);
+        if (failure == TokenRefreshPolicy.RefreshFailure.INVALID_GRANT) {
+            // Refresh token revoked/expired/reused → clean slate. Only
+            // clear when the stored session is still the one we refreshed.
+            Session now = current;
+            if (rotated && now != null
+                    && usedRefreshToken.equals(now.refreshToken)) {
                 store.clear();
                 current = null;
-                cb.onDone(RestoreResult.NO_SESSION, null,
-                        Supabase.errorMessage(body, code));
+            }
+            Log.w(TAG, "refresh rejected HTTP " + code + " — session cleared");
+            String message = Supabase.errorMessage(body, code);
+            for (FreshCallback cb : waiters) {
+                cb.onDone(null, message);
+            }
+        } else {
+            // 5xx / malformed: keep the session; caller surfaces the error.
+            Log.w(TAG, "refresh server failure HTTP " + code
+                    + " — session kept");
+            Session kept = current;
+            String message = Supabase.errorMessage(body, code);
+            for (FreshCallback cb : waiters) {
+                cb.onDone(kept, message);
+            }
+        }
+    }
+
+    /**
+     * Reactive hook for {@link Supabase}: an authenticated request was
+     * rejected with an auth error using {@code failedBearer}. Refresh once
+     * (forced) and hand the new bearer to the retry — unless another caller
+     * already refreshed (the failed bearer is no longer current), in which
+     * case retry immediately with the current token. Guests (no session)
+     * never trigger a refresh.
+     */
+    @Override
+    public void onAuthError(String failedBearer, Supabase.AuthRetryCallback cb) {
+        Session session = current;
+        if (session == null || TextUtils.isEmpty(session.accessToken)) {
+            cb.onFailed();
+            return;
+        }
+        if (!session.accessToken.equals(failedBearer)) {
+            // Already refreshed by a concurrent caller — retry with the
+            // current token, no second grant.
+            cb.onRefreshed(session.accessToken);
+            return;
+        }
+        ensureFreshToken(true, (fresh, error) -> {
+            if (fresh != null && error == null) {
+                cb.onRefreshed(fresh.accessToken);
             } else {
-                cb.onDone(RestoreResult.NETWORK_ERROR, session,
-                        Supabase.errorMessage(body, code));
+                cb.onFailed();
             }
         });
     }
 
-    private static Session mergeRefresh(Session previous, JSONObject data) {
-        String accessToken = data.optString("access_token", previous.accessToken);
-        String refreshToken = data.optString("refresh_token", "");
-        if (refreshToken.isEmpty()) {
-            refreshToken = previous.refreshToken;
+    /**
+     * Restore the stored session for the splash screen. Delegates to
+     * {@link #ensureFreshToken} so launch and long-session refresh share
+     * one code path (and one single-flight).
+     */
+    public void restore(final RestoreCallback cb) {
+        Session stored = store.load();
+        current = stored;
+        if (stored == null) {
+            cb.onDone(RestoreResult.NO_SESSION, null, null);
+            return;
         }
-        long expiresAtMs = data.optLong("expires_at", 0L);
-        if (expiresAtMs == 0) {
-            long expiresIn = data.optLong("expires_in", 3600L);
-            expiresAtMs = System.currentTimeMillis() + expiresIn * 1000L;
-        } else if (expiresAtMs < 1_000_000_000_000L) {
-            expiresAtMs *= 1000L;
-        }
-        JSONObject user = data.optJSONObject("user");
-        String userId = previous.userId;
-        String email = previous.email;
-        if (user != null && !user.optString("id").isEmpty()
-                && user.optString("id").equals(previous.userId)) {
-            if (!user.optString("email").isEmpty()) {
-                email = user.optString("email");
+        ensureFreshToken((fresh, error) -> {
+            if (fresh != null) {
+                cb.onDone(RestoreResult.OK, fresh, null);
+            } else if (error != null) {
+                // Network/5xx: session kept, user may retry (splash panel).
+                cb.onDone(RestoreResult.NETWORK_ERROR, stored, error);
+            } else {
+                cb.onDone(RestoreResult.NO_SESSION, null, null);
             }
-        }
-        return new Session(accessToken, refreshToken, expiresAtMs, userId, email);
+        });
     }
 
     /** Persist a session produced by the QR flow or the Google PKCE callback. */
@@ -183,6 +343,15 @@ public final class AuthManager {
         Session session = current;
         current = null;
         store.clear();
+        // Release any refresh waiters so they cannot hang on a dead session.
+        // Bump the generation so the in-flight grant's late completion is
+        // discarded instead of draining a future flight.
+        flightGeneration++;
+        List<FreshCallback> waiters = flight.drain();
+        flightRefreshToken = null;
+        for (FreshCallback cb : waiters) {
+            cb.onDone(null, null);
+        }
         if (session == null || session.accessToken.isEmpty()) {
             if (done != null) {
                 done.run();

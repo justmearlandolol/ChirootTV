@@ -190,15 +190,6 @@ public class SongsFragment extends Fragment {
         load(true);
     }
 
-    private Session session() {
-        return AuthManager.get(requireContext()).current();
-    }
-
-    private String bearer() {
-        Session session = session();
-        return session == null ? null : session.accessToken;
-    }
-
     private void load(final boolean reset) {
         if (loading) {
             return;
@@ -212,9 +203,28 @@ public class SongsFragment extends Fragment {
             state.setVisibility(View.VISIBLE);
             state.setText(R.string.songs_loading);
         }
+        // Proactive freshness: never issue an authenticated request with a
+        // token that is about to expire (long-session Expired JWT fix).
+        // Guests complete immediately with no network call.
+        AuthManager.get(requireContext()).ensureFreshToken((fresh, error) -> {
+            if (gen != generation || !isAdded()) {
+                return;
+            }
+            if (error != null && fresh != null) {
+                // Refresh failed (offline/5xx) — do not send the stale token.
+                loading = false;
+                state.setVisibility(View.VISIBLE);
+                state.setText(getString(R.string.songs_error)
+                        + " — " + error);
+                return;
+            }
+            loadWithSession(reset, gen, fresh);
+        });
+    }
 
+    private void loadWithSession(final boolean reset, final int gen,
+                                 final Session session) {
         if (!MODE_ALL.equals(mode)) {
-            Session session = session();
             if (session == null) {
                 loading = false;
                 state.setVisibility(View.VISIBLE);
@@ -263,7 +273,8 @@ public class SongsFragment extends Fragment {
             return;
         }
 
-        ChirootApi.fetchPublicSongs(sort, search, offset, bearer(), (rows, message) -> {
+        String bearer = session == null ? null : session.accessToken;
+        ChirootApi.fetchPublicSongs(sort, search, offset, bearer, (rows, message) -> {
             if (gen != generation || !isAdded()) {
                 return;
             }

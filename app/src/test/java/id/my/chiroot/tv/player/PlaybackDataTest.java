@@ -66,6 +66,19 @@ public class PlaybackDataTest {
         assertNull(song(null, null).audioUrl(BASE));
     }
 
+    @Test
+    public void storageAudioUrl_isPublicEndpoint_neverSigned() throws JSONException {
+        // Bug-report guard: audio URLs are Supabase PUBLIC object URLs —
+        // they carry no token/signature and cannot expire. If this ever
+        // changes to signed URLs, the expiry story must be revisited.
+        String url = song("755eac3d/a0dc988d.mp3", "chiroot-shared")
+                .audioUrl(BASE);
+        assertTrue(url.contains("/storage/v1/object/public/"));
+        assertTrue(!url.contains("token="));
+        assertTrue(!url.contains("sign"));
+        assertTrue(!url.contains("?"));
+    }
+
     // --- MediaItemFactory (pure mapping only; building real MediaItems
     // needs android.net.Uri, proven end-to-end by the CI playback shots) ---
 

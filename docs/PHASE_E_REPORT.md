@@ -103,3 +103,11 @@ Covers spec test areas 1–9 + revision/id stability (area 10 covered by the que
 ---
 
 *Milestone F is not started. PR #1 stays open. Wait for owner physical-TV verification and explicit approval before Milestone F.*
+
+---
+
+## Addendum — Playback authentication bug fix (Supabase JWT expiration, long sessions)
+
+**Branch `arena/a9f19d92-chiroottv` · versionCode 6 · `1.0.0-mvp6` · PR #1 stays OPEN · Milestone F NOT started.**
+
+Owner-reported: after ~1–2h of running, playing another song fails with `Expired JWT` / `JWT not found`. Proven root cause: Supabase `jwt_exp = 3600`s (read-only auth config) + the app only refreshed the token once at splash — every later authenticated request reused the stale in-memory bearer (hypotheses A+D; signed-URL expiry N/A — all audio is public-endpoint URLs). Fix: proactive `ensureFreshToken` before every authenticated load + reactive 401 refresh-and-retry-once in `Supabase`, single-flight refresh-token rotation with atomic persist, and classified player-error recovery (401/403 → refresh-then-retry once, position preserved, queue untouched). Full analysis, file list, controlled-expiration tests (28 new JVM tests), and the physical-TV checklist: **`docs/PLAYBACK_AUTH_BUG_REPORT.md`**. No RLS/schema changes; pending migration not executed; no tokens logged.

@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import id.my.chiroot.tv.R;
+import id.my.chiroot.tv.auth.AuthManager;
 import id.my.chiroot.tv.data.Song;
 import id.my.chiroot.tv.net.Supabase;
 
@@ -127,6 +128,13 @@ public final class MusicPlayerManager {
         if (song == null) {
             return;
         }
+        // Long-session warm-up: audio itself is a public (unauthenticated)
+        // URL, so playback never waits on auth — but an expiring token is
+        // refreshed in the background so the next authenticated call
+        // (likes, playlists, My Songs) does not hit Expired JWT.
+        AuthManager.get(appContext).ensureFreshToken((fresh, error) -> {
+            // Fire-and-forget: failures surface on the next real request.
+        });
         // Card-ENTER refinement: debounce accidental double activations and
         // never issue a duplicate start for the already-active track.
         long now = android.os.SystemClock.elapsedRealtime();
@@ -646,36 +654,90 @@ public final class MusicPlayerManager {
         }, Runnable::run);
     }
 
+    /**
+     * Rebuild the timeline from the queue (fresh URL resolution) at the
+     * <em>current position</em>. Never mutates the queue — no duplicate
+     * entries, no index drift. Used by the single error-retry and by the
+     * manual retry button.
+     */
     private void prepareCurrentFresh() {
         if (controller == null || queue.isEmpty()) {
             return;
         }
+        long positionMs = Math.max(0, controller.getCurrentPosition());
         List<MediaItem> items = MediaItemFactory.fromEntries(
                 queue.entries(), Supabase.baseUrl());
+        if (items.isEmpty()) {
+            pendingError = appContext.getString(
+                    R.string.playback_error_no_audio);
+            publish();
+            return;
+        }
         int index = Math.max(0, Math.min(queue.index(), items.size() - 1));
-        controller.setMediaItems(items, index, 0);
+        controller.setMediaItems(items, index, positionMs);
         controller.prepare();
         controller.setPlayWhenReady(true);
         preparedOnce = true;
     }
 
     private void handleError(PlaybackException error) {
+        int httpCode = AudioErrorPolicy.extractHttpCode(error);
+        AudioErrorPolicy.Action action = AudioErrorPolicy.classify(
+                error.errorCode, httpCode, urlRetries);
+        // Sanitized log: codes only — never URLs, headers, or tokens.
         Log.e(TAG, "player error code=" + error.errorCode
-                + " msg=" + error.getMessage());
-        if (urlRetries < 1 && !queue.isEmpty()) {
-            // Expired/broken URL: rebuild once from the source of truth.
-            urlRetries++;
-            pendingError = null;
-            prepareCurrentFresh();
+                + " http=" + httpCode + " action=" + action);
+        if (queue.isEmpty()) {
+            pendingError = friendlyError(error, httpCode);
             publish();
             return;
         }
-        pendingError = friendlyError(error);
-        publish();
+        switch (action) {
+            case REFRESH_THEN_RETRY:
+                // 401/403 from storage: refresh the session first, then
+                // rebuild once. The retry budget is spent up-front so a
+                // second failure surfaces instead of looping.
+                urlRetries++;
+                pendingError = null;
+                publish();
+                AuthManager.get(appContext).ensureFreshToken(true,
+                        (fresh, refreshError) -> {
+                            if (fresh != null && refreshError == null) {
+                                prepareCurrentFresh();
+                                publish();
+                            } else if (fresh == null && refreshError == null) {
+                                // Refresh token rejected → session cleared.
+                                pendingError = appContext.getString(
+                                        R.string.playback_error_session);
+                                publish();
+                            } else {
+                                // Offline mid-refresh: keep the session,
+                                // surface a network error (no silent retry
+                                // with a known-stale token).
+                                pendingError = appContext.getString(
+                                        R.string.playback_error_network);
+                                publish();
+                            }
+                        });
+                return;
+            case RETRY_FRESH_URL:
+                urlRetries++;
+                pendingError = null;
+                prepareCurrentFresh();
+                publish();
+                return;
+            case NO_RETRY:
+            default:
+                pendingError = friendlyError(error, httpCode);
+                publish();
+        }
     }
 
-    private String friendlyError(PlaybackException error) {
+    private String friendlyError(PlaybackException error, int httpCode) {
         int code = error.errorCode;
+        if (AudioErrorPolicy.isAuthHttpCode(httpCode)) {
+            return appContext.getString(R.string.playback_error_session);
+        }
         if (code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                 || code == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 || code == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) {

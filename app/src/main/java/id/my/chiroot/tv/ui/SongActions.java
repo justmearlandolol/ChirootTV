@@ -41,23 +41,31 @@ final class SongActions {
         if (song == null) {
             return;
         }
-        Session session = AuthManager.get(fragment.requireContext()).current();
-        if (session == null) {
-            // Guests can still play the public catalog (real Media3 playback);
-            // account actions stay behind the sign-in entry.
-            build(fragment, song, item, playlist, onChanged,
-                    null, false, queueContext);
-            return;
-        }
-        // Resolve like state first so the toggle label is correct.
-        ChirootApi.fetchLikedIds(session.userId, session.accessToken,
-                (ids, error) -> {
+        // Proactive freshness before the first authenticated call; the
+        // sheet's mutations are covered by Supabase's reactive 401 retry.
+        AuthManager.get(fragment.requireContext()).ensureFreshToken(
+                (fresh, error) -> {
                     if (!fragment.isAdded()) {
                         return;
                     }
-                    build(fragment, song, item, playlist, onChanged,
-                            session, ids != null && ids.contains(song.id),
-                            queueContext);
+                    if (fresh == null) {
+                        // Guests can still play the public catalog (real
+                        // Media3 playback); account actions stay behind the
+                        // sign-in entry.
+                        build(fragment, song, item, playlist, onChanged,
+                                null, false, queueContext);
+                        return;
+                    }
+                    // Resolve like state first so the toggle label is correct.
+                    ChirootApi.fetchLikedIds(fresh.userId, fresh.accessToken,
+                            (ids, fetchError) -> {
+                                if (!fragment.isAdded()) {
+                                    return;
+                                }
+                                build(fragment, song, item, playlist, onChanged,
+                                        fresh, ids != null && ids.contains(song.id),
+                                        queueContext);
+                            });
                 });
     }
 

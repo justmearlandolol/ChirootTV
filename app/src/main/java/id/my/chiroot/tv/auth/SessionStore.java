@@ -70,11 +70,24 @@ public final class SessionStore {
         }
     }
 
-    public void save(Session session) {
+    /**
+     * Persist the whole session as ONE JSON string in ONE edit — the access
+     * token and the rotated refresh token land atomically (never one without
+     * the other). Uses {@code commit()} (synchronous) so the rotated pair is
+     * durable on disk before any caller starts using the new access token;
+     * a crash between refresh and persist must not strand the old refresh
+     * token (Supabase rotation would reject it on the next grant).
+     *
+     * @return true when the write reached disk.
+     */
+    public boolean save(Session session) {
         try {
-            prefs.edit().putString(KEY_SESSION, session.toJson().toString()).apply();
+            return prefs.edit()
+                    .putString(KEY_SESSION, session.toJson().toString())
+                    .commit();
         } catch (Exception e) {
             Log.w(TAG, "Gagal menyimpan sesi", e);
+            return false;
         }
     }
 

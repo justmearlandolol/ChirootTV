@@ -68,12 +68,11 @@ public final class Session {
     }
 
     public boolean isExpired() {
-        return expiresAtMs > 0 && System.currentTimeMillis() >= expiresAtMs;
+        return TokenRefreshPolicy.isExpired(this, System.currentTimeMillis());
     }
 
     /** True when the token should be refreshed proactively (website behavior). */
     public boolean isExpiringSoon() {
-        return expiresAtMs > 0
-                && System.currentTimeMillis() >= expiresAtMs - REFRESH_MARGIN_MS;
+        return TokenRefreshPolicy.shouldRefresh(this, System.currentTimeMillis());
     }
 }

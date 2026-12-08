@@ -108,13 +108,21 @@ public class SettingsFragment extends Fragment {
     }
 
     private void bindAccount() {
-        Session session = AuthManager.get(requireContext()).current();
-        if (session == null) {
-            accountSub.setText(R.string.settings_account_guest_sub);
-            signIn.setVisibility(View.VISIBLE);
-            accountActions.setVisibility(View.GONE);
-            return;
-        }
+        AuthManager.get(requireContext()).ensureFreshToken((fresh, error) -> {
+            if (!isAdded()) {
+                return;
+            }
+            if (fresh == null) {
+                accountSub.setText(R.string.settings_account_guest_sub);
+                signIn.setVisibility(View.VISIBLE);
+                accountActions.setVisibility(View.GONE);
+                return;
+            }
+            bindAccountWithSession(fresh);
+        });
+    }
+
+    private void bindAccountWithSession(final Session session) {
         signIn.setVisibility(View.GONE);
         accountActions.setVisibility(View.VISIBLE);
         accountSub.setText(session.email.isEmpty() ? session.userId : session.email);

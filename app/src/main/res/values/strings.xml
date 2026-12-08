@@ -169,6 +169,7 @@
     <string name="playback_error_generic">Gagal memutar lagu ini.</string>
     <string name="playback_error_access">Lagu tidak bisa diakses.</string>
     <string name="playback_error_init">Pemutar gagal diinisialisasi.</string>
+    <string name="playback_error_session">Sesi berakhir — silakan masuk kembali.</string>
     <string name="np_state_playing">Diputar</string>
     <string name="np_state_paused">Dijeda</string>
     <string name="np_state_buffering">Memuat…</string>

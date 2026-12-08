@@ -106,16 +106,26 @@ public class PlaylistDetailFragment extends Fragment {
         return getActivity() instanceof MainActivity ? (MainActivity) getActivity() : null;
     }
 
-    private String bearer() {
-        AuthManager auth = AuthManager.get(requireContext());
-        return auth.current() == null ? null : auth.current().accessToken;
-    }
-
     private void load() {
         final int gen = ++generation;
         state.setVisibility(View.VISIBLE);
         state.setText(R.string.playlist_detail_loading);
-        ChirootApi.fetchPlaylistDetail(playlistId, bearer(), (row, message) -> {
+        AuthManager.get(requireContext()).ensureFreshToken((fresh, error) -> {
+            if (gen != generation || !isAdded()) {
+                return;
+            }
+            if (error != null && fresh != null) {
+                state.setVisibility(View.VISIBLE);
+                state.setText(error);
+                return;
+            }
+            String bearer = fresh == null ? null : fresh.accessToken;
+            fetchWithBearer(gen, bearer);
+        });
+    }
+
+    private void fetchWithBearer(final int gen, String bearer) {
+        ChirootApi.fetchPlaylistDetail(playlistId, bearer, (row, message) -> {
             if (gen != generation || !isAdded()) {
                 return;
             }
