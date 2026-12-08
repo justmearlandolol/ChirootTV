@@ -1,4 +1,6 @@
 // Chiroot TV — app module (pure Java, native Android Views, no WebView).
+import org.gradle.api.tasks.testing.Test
+
 plugins {
     id 'com.android.application'
 }
@@ -54,6 +56,15 @@ android {
 
     testOptions {
         unitTests.returnDefaultValues = true
+    }
+}
+
+// Keep CI failure logs actionable: Gradle otherwise only points to an
+// unavailable runner-local HTML report and omits the failed test name.
+tasks.withType(Test).configureEach {
+    testLogging {
+        events "failed"
+        exceptionFormat "full"
     }
 }
 
