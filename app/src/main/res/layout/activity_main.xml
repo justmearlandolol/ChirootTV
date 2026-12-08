@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Chiroot TV shell — collapsible left nav rail + content container. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
-    android:orientation="horizontal">
+    android:background="@color/bg">
 
-    <!-- Left rail (216dp expanded → 72dp collapsed, animated in code) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal">
+
+    <!-- Left rail (216dp expanded → fully hidden, animated in code) -->
     <LinearLayout
         android:id="@+id/nav_rail"
         android:layout_width="216dp"
@@ -18,27 +22,15 @@
         android:paddingEnd="14dp"
         android:paddingBottom="18dp">
 
-        <!-- Collapse/expand toggle (always visible, D-pad focusable) -->
-        <TextView
-            android:id="@+id/nav_rail_toggle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:background="@drawable/nav_item"
-            android:contentDescription="@string/rail_toggle_desc"
-            android:drawableStart="@drawable/ic_rail_toggle"
-            android:drawableTint="@color/text_primary"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:nextFocusDown="@id/nav_songs"
-            android:padding="10dp" />
+        <!-- The usable rail toggle is a top-level overlay so it remains
+             visible when this entire rail is hidden. -->
 
         <!-- Logo -->
         <LinearLayout
             android:id="@+id/nav_logo_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="48dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="8dp"
@@ -234,4 +226,24 @@
 
         <include layout="@layout/view_mini_player" />
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+
+    <!-- Top-level hamburger: it is outside nav_rail and therefore remains
+         visible/focusable while the rail background and all icons are GONE. -->
+    <TextView
+        android:id="@+id/nav_rail_toggle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|top"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/nav_item"
+        android:contentDescription="@string/rail_toggle_desc"
+        android:drawableStart="@drawable/ic_rail_toggle"
+        android:drawableTint="@color/text_primary"
+        android:elevation="8dp"
+        android:focusable="true"
+        android:gravity="center"
+        android:nextFocusDown="@id/nav_songs"
+        android:padding="10dp" />
+</FrameLayout>

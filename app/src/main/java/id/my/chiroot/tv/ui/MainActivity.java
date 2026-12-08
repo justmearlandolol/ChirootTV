@@ -129,9 +129,15 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         applyRail(railExpanded, false);
-        // Deterministic initial focus: first rail item (existing D-pad shot
-        // flows all start from Songs; the toggle sits above it).
-        navRail.post(() -> navItems[0].requestFocus());
+        // The top-level hamburger is the only focusable rail affordance when
+        // hidden; never leave focus in a GONE sidebar.
+        navRail.post(() -> {
+            if (railExpanded) {
+                navItems[0].requestFocus();
+            } else {
+                railToggle.requestFocus();
+            }
+        });
 
         // Mini-player (persistent, bottom of the content column).
         miniPlayer = findViewById(R.id.mini_player);
@@ -387,28 +393,47 @@ public class MainActivity extends AppCompatActivity {
         if (expanded == railExpanded) {
             return;
         }
+        // Move focus before hiding the rail. The hamburger is a top-level
+        // view, so it survives this layout change and keeps D-pad focus.
+        if (!expanded && isInRail(getCurrentFocus())) {
+            railToggle.requestFocus();
+        }
         railExpanded = expanded;
         applyRail(expanded, true);
     }
 
-    /** Applies rail width + label state; animates when {@code animate}. */
+    private boolean isInRail(View view) {
+        View currentView = view;
+        while (currentView != null) {
+            if (currentView == navRail) {
+                return true;
+            }
+            currentView = currentView.getParent() instanceof View
+                    ? (View) currentView.getParent() : null;
+        }
+        return false;
+    }
+
+    /** Applies a full rail hide/show without touching player ownership. */
     private void applyRail(final boolean expanded, boolean animate) {
         if (expanded) {
+            navRail.setVisibility(View.VISIBLE);
             restoreRailLabels();
         } else {
             hideRailLabels();
         }
         final LinearLayout.LayoutParams lp =
                 (LinearLayout.LayoutParams) navRail.getLayoutParams();
-        final int targetW = dp(expanded ? 216 : 72);
+        final int targetW = dp(expanded ? 216 : 0);
         if (!animate) {
             lp.width = targetW;
             navRail.setLayoutParams(lp);
+            navRail.setVisibility(expanded ? View.VISIBLE : View.GONE);
             return;
         }
-        final int startW = lp.width > 0 ? lp.width : targetW;
+        final int startW = Math.max(0, lp.width);
         ValueAnimator anim = ValueAnimator.ofInt(startW, targetW);
-        anim.setDuration(260);
+        anim.setDuration(220);
         anim.setInterpolator(new DecelerateInterpolator());
         anim.addUpdateListener(a -> {
             lp.width = (int) a.getAnimatedValue();
@@ -417,8 +442,12 @@ public class MainActivity extends AppCompatActivity {
         anim.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                // Focus must never be lost on state change (owner req).
-                if (getCurrentFocus() == null) {
+                if (!expanded) {
+                    // Removing the rail releases its background and lets the
+                    // content column use the whole width.
+                    navRail.setVisibility(View.GONE);
+                }
+                if (getCurrentFocus() == null || !expanded) {
                     railToggle.requestFocus();
                 }
             }
@@ -434,10 +463,6 @@ public class MainActivity extends AppCompatActivity {
         }
         navLogoBrand.setVisibility(View.GONE);
         navProfileTexts.setVisibility(View.GONE);
-        LinearLayout.LayoutParams toggleLp =
-                (LinearLayout.LayoutParams) railToggle.getLayoutParams();
-        toggleLp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        railToggle.setLayoutParams(toggleLp);
         LinearLayout.LayoutParams footLp =
                 (LinearLayout.LayoutParams) navProfileRow.getLayoutParams();
         footLp.gravity = android.view.Gravity.CENTER;
@@ -452,10 +477,6 @@ public class MainActivity extends AppCompatActivity {
         }
         navLogoBrand.setVisibility(View.VISIBLE);
         navProfileTexts.setVisibility(View.VISIBLE);
-        LinearLayout.LayoutParams toggleLp =
-                (LinearLayout.LayoutParams) railToggle.getLayoutParams();
-        toggleLp.gravity = android.view.Gravity.END;
-        railToggle.setLayoutParams(toggleLp);
         LinearLayout.LayoutParams footLp =
                 (LinearLayout.LayoutParams) navProfileRow.getLayoutParams();
         footLp.gravity = android.view.Gravity.CENTER_VERTICAL;

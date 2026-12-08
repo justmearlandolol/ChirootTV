@@ -578,25 +578,25 @@ jobs:
               x = open('/tmp/ui_collapsed.xml', encoding='utf-8', errors='replace').read()
           except FileNotFoundError:
               print('::error::uiautomator dump missing'); sys.exit(1)
-          rail = None; songs = None
+          ids = []
+          toggle = None
           for m in re.finditer(r'<node[^>]*>', x):
               tag = m.group(0)
-              if 'id.my.chiroot.tv:id/nav_rail' in tag:
-                  rail = tag
-              if 'id.my.chiroot.tv:id/nav_songs' in tag:
-                  songs = tag
-          if rail is None:
-              print('::notice::dump-head: ' + x[:400].replace('\n', ' '))
-          assert rail, 'nav_rail node missing from dump'
-          b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', rail)
-          assert b, 'nav_rail bounds missing'
-          w = int(b.group(3)) - int(b.group(1))
-          print(f'::notice::rail width after ENTER = {w}px (expanded 432, collapsed 144)')
-          assert w < 220, f'rail did not collapse (width={w}px, expanded is 432px)'
-          if songs is not None:
-              t = re.search(r'text="([^"]*)"', songs)
-              assert t and t.group(1) == '', f'nav label still present: {t.group(1)!r}'
-          print('collapsed sidebar verified: icons-only rail')
+              rid = re.search(r'resource-id="([^"]*)"', tag)
+              if rid:
+                  ids.append(rid.group(1))
+              if 'id.my.chiroot.tv:id/nav_rail_toggle' in tag:
+                  toggle = tag
+          # F's requirement is a fully hidden sidebar — no rail, icons, or
+          # rail background may remain in the hierarchy. The top-level
+          # hamburger must remain visible and retain focus after collapse.
+          assert 'id.my.chiroot.tv:id/nav_rail' not in ids, 'nav rail still visible'
+          assert not any(i.endswith(':nav_songs') or i.endswith(':nav_my_songs')
+                         or i.endswith(':nav_discover') or i.endswith(':nav_playlists')
+                         or i.endswith(':nav_settings') for i in ids), 'rail icons still visible'
+          assert toggle, 'top-level hamburger missing after collapse'
+          assert 'focused="true"' in toggle, 'focus did not move to hamburger'
+          print('collapsed sidebar verified: rail GONE, hamburger visible/focused')
           PY
           timeout 30 "$ADB_BIN" exec-out screencap -p > shot-14-collapsed-sidebar.png
           echo "::notice::shot-14 ok ($(stat -c%s shot-14-collapsed-sidebar.png) bytes)"
