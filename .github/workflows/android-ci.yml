@@ -1924,9 +1924,11 @@ jobs:
             body['sha'] = os.environ['OLD_SHA']
           open('/tmp/body.json', 'w').write(json.dumps(body))
           "
-            # Retry bila balapan dengan run lain (409/422): ambil sha segar.
+            # Retry bila balapan dengan run lain (409/422/403): ambil sha
+            # segar. Concurrent push+PR runs upload the same files at the
+            # same time — allow a long, escalating backoff before giving up.
             PUT=000
-            for attempt in 1 2 3 4; do
+            for attempt in $(seq 1 10); do
               PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
                 -H "Content-Type: application/json" \
                 "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
@@ -1952,7 +1954,7 @@ jobs:
             body['sha'] = os.environ['OLD_SHA']
           open('/tmp/body.json', 'w').write(json.dumps(body))
           "
-              sleep 2
+              sleep $((attempt * 3))
             done
             echo "::notice::publish: $f -> HTTP $PUT"
             if [ "$PUT" != "200" ] && [ "$PUT" != "201" ]; then
