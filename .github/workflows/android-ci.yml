@@ -45,6 +45,12 @@ jobs:
             # + the assertion) — without these the failing test is unnamed.
             grep -nE " FAILED$|AssertionError|ComparisonFailure|expected:" gradle-output.log \
               | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            # Test output is deliberately quiet under Gradle's default
+            # logging. Print its XML only when tests fail so the check
+            # annotations always identify the failing class and assertion.
+            find app/build/test-results/testDebugUnitTest -name 'TEST-*.xml' -print \
+              -exec cat {} \; 2>/dev/null | head -400 \
+              | while IFS= read -r line; do echo "::error::$line"; done
             exit "$code"
           fi
 
