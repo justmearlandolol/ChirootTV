@@ -1,0 +1,1965 @@
+# Chiroot TV — Gradle build + unit tests + emulator screenshots.
+# No signing secrets in the repository (debug APK only).
+name: Android CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & unit test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build debug APK + run unit tests
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon assembleDebug testDebugUnitTest 2>&1 | tee gradle-output.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            echo "::error::Gradle build failed (exit $code) — snippet:"
+            grep -nE "error:|FAILURE:|What went wrong|Execution failed|> Task .* FAILED|Caused by:" gradle-output.log \
+              | head -60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -n -A6 "What went wrong" gradle-output.log | head -40 \
+              | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$code"
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: chiroot-tv-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # APK inspection — do not trust Gradle alone: verify the FINAL merged
+      # manifest in the built APK registers package + launchable activity.
+      - name: Inspect APK launcher registration (aapt2)
+        if: success()
+        shell: bash
+        run: |
+          set -e
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          AAPT2=$(find "$SDK/build-tools" -name aapt2 -type f 2>/dev/null | sort -V | tail -1)
+          if [ -z "$AAPT2" ]; then
+            AAPT2=$(find "$SDK" -name aapt2 -type f 2>/dev/null | sort -V | tail -1)
+          fi
+          test -n "$AAPT2"
+          echo "::notice::aapt2=$AAPT2"
+          BAD=$("$AAPT2" dump badging "$APK")
+          echo "$BAD" | grep "^package:" | while IFS= read -r l; do echo "::notice::badging: $l"; done
+          echo "$BAD" | grep "launchable-activity" | while IFS= read -r l; do echo "::notice::badging: $l"; done
+          echo "$BAD" | grep -q "package: name='id.my.chiroot.tv'"
+          echo "$BAD" | grep -q "launchable-activity: name='id.my.chiroot.tv.ui.SplashActivity'"
+          echo "::notice::ASSERT OK: package id.my.chiroot.tv + launchable SplashActivity"
+          "$AAPT2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/mtree.txt
+          grep -c "android.intent.category.LEANBACK_LAUNCHER" /tmp/mtree.txt > /tmp/lb.count || true
+          grep -c "android.intent.category.LAUNCHER\"" /tmp/mtree.txt > /tmp/l.count || true
+          LB=$(cat /tmp/lb.count); LA=$(cat /tmp/l.count)
+          echo "::notice::manifest categories: LEANBACK_LAUNCHER=$LB LAUNCHER=$LA"
+          test "$LB" -ge 1
+          test "$LA" -ge 1
+          grep -E "SplashActivity|intent.category" /tmp/mtree.txt | head -20 \
+            | while IFS= read -r l; do echo "::notice::mtree: $l"; done
+          echo "::notice::APK inspection PASSED"
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
+
+      # Manual owner-flow testing: ship the debug APK as an artifact AND on
+      # the ci-artifacts branch (direct raw download link, production backend
+      # baked into BuildConfig — no schema changes).
+      - name: Upload debug APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChirootTV-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish APK to ci-artifacts branch
+        # Push runs only — PR runs would race the same branch (retry below
+        # still guards against quick successive push runs).
+        if: success() && github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::APK publish failed: ${BASH_COMMAND} (exit $?)"' ERR
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK_SRC"
+          ls -la "$APK_SRC"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          MSG="APK: debug build ${GITHUB_SHA} (Milestone C owner testing)"
+          rm -f ChirootTV-debug.apk
+          if git fetch origin +ci-artifacts:ci-artifacts 2>/dev/null; then
+            echo "ci-artifacts branch fetched"
+          else
+            git branch ci-artifacts HEAD
+            echo "ci-artifacts branch created from HEAD"
+          fi
+          git checkout ci-artifacts
+          cp "$APK_SRC" ChirootTV-debug.apk
+          for attempt in 1 2 3; do
+            git add -f ChirootTV-debug.apk   # *.apk is gitignored — force-add
+            if git diff --cached --quiet; then
+              echo "APK unchanged — nothing to publish"
+              break
+            fi
+            git commit -m "$MSG"
+            if git push origin ci-artifacts; then
+              echo "APK published → branch ci-artifacts"
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::push rejected after3 attempts"
+              exit 1
+            fi
+            echo "::warning::push rejected (attempt $attempt) — reset to remote tip"
+            git fetch origin ci-artifacts
+            git reset --hard origin/ci-artifacts
+          done
+
+  screenshots:
+    name: Emulator screenshots (splash + login)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: chiroot-tv-debug-apk
+          path: apk
+
+      - name: Cache emulator system image
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ANDROID_HOME }}/system-images
+          key: emulator-api29-google-apis-x86_64-v1
+
+      - name: Prepare Android SDK tools + system image
+        shell: bash
+        run: |
+          set -e
+          echo "::notice::ANDROID_HOME=$ANDROID_HOME"
+          if [ -e /dev/kvm ]; then echo "::notice::KVM OK: $(ls -l /dev/kvm)"; else echo "::error::/dev/kvm TIDAK ADA"; fi
+
+          # Locate sdkmanager (runner layouts differ); install cmdline-tools if missing.
+          SDKMANAGER=$(find "$ANDROID_HOME" -maxdepth 5 -name sdkmanager -type f 2>/dev/null | head -1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::notice::sdkmanager tidak ada — mengunduh cmdline-tools"
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            unzip -q -o /tmp/cmdtools.zip -d "$ANDROID_HOME/cmdline-tools"
+            rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "::notice::SDKMANAGER=$SDKMANAGER"
+          # Pastikan user runner bisa membuka /dev/kvm (grup kvm kadang tidak
+          # mencakup user di image runner terbaru) — chmod langsung berlaku.
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm || true
+            echo "::notice::kvm access: $(ls -l /dev/kvm)"
+          fi
+          timeout 120 sh -c "yes | '$SDKMANAGER' --licenses" >/dev/null 2>&1 || true
+          timeout 600 "$SDKMANAGER" "platform-tools" "emulator" "system-images;android-29;google_apis;x86_64" \
+            > sdk-install.log 2>&1 || true
+          tail -15 sdk-install.log | while IFS= read -r l; do echo "::notice::sdk: $l"; done
+          echo "::notice::prepare: SDK selesai"
+
+          # Verifikasi paket benar-benar terpasang (avdmanager sering exit 0
+          # meski gagal — jangan percaya buta).
+          "$SDKMANAGER" --list_installed 2>/dev/null | grep -E "platform-tools|emulator|system-images" \
+            | while IFS= read -r l; do echo "::notice::installed: $l"; done
+          if ! "$SDKMANAGER" --list_installed 2>/dev/null | grep -q "system-images;android-29"; then
+            echo "::error::system-images;android-29 tidak terpasang — install ulang"
+            "$SDKMANAGER" --install "system-images;android-29;google_apis;x86_64" \
+              > sdk-reinstall.log 2>&1 || true
+            tail -20 sdk-reinstall.log | while IFS= read -r l; do echo "::error::reinstall: $l"; done
+            "$SDKMANAGER" --list_installed 2>/dev/null | grep "system-images" \
+              | while IFS= read -r l; do echo "::notice::after: $l"; done
+          fi
+
+          ADB=$(find "$ANDROID_HOME" -maxdepth 5 -name adb -type f 2>/dev/null | head -1)
+          EMULATOR_BIN=$(find "$ANDROID_HOME" -maxdepth 5 -path "*/emulator/emulator" -type f 2>/dev/null | head -1)
+          AVDMANAGER=$(find "$ANDROID_HOME" -maxdepth 5 -name avdmanager -type f 2>/dev/null | head -1)
+          echo "::notice::ADB=$ADB EMULATOR=$EMULATOR_BIN AVDMANAGER=$AVDMANAGER"
+          {
+            echo "ADB_BIN=$ADB"
+            echo "EMULATOR_BIN=$EMULATOR_BIN"
+            echo "AVDMANAGER_BIN=$AVDMANAGER"
+          } >> "$GITHUB_ENV"
+
+      - name: Create AVD & boot emulator
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/.android/avd"
+          set +e
+          set +e
+          timeout 120 sh -c "echo no | '$AVDMANAGER_BIN' -v create avd -n chiroot \
+            -k 'system-images;android-29;google_apis;x86_64' --force" > avd-create.log 2>&1
+          rc=$?
+          set -e
+          set -e
+          echo "::notice::avdmanager exit=$rc"
+          while IFS= read -r l; do echo "::notice::avd: $l"; done < avd-create.log
+
+          if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
+            echo "::warning::avdmanager gagal — membuat AVD manual (AVD = file .ini)"
+            AVD_DIR="$HOME/.android/avd"
+            mkdir -p "$AVD_DIR/chiroot.avd"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/chiroot.avd\ntarget=android-29\n' \
+              "$AVD_DIR" > "$AVD_DIR/chiroot.ini"
+            printf '%s\n' \
+              'AvdId=chiroot' \
+              'avd.ini.displayname=chiroot' \
+              'avd.ini.encoding=UTF-8' \
+              'image.sysdir.1=system-images/android-29/google_apis/x86_64/' \
+              'tag.id=google_apis' \
+              'tag.display=Google APIs' \
+              'abi.type=x86_64' \
+              'hw.cpu.arch=x86_64' \
+              'hw.cpu.nproc=4' \
+              'hw.ramSize=3072' \
+              'disk.dataPartition.size=6G' \
+              'hw.lcd.width=1080' \
+              'hw.lcd.height=1920' \
+              'hw.lcd.density=320' \
+              'hw.keyboard=yes' \
+              'hw.gpu.enabled=yes' \
+              'hw.gpu.mode=swiftshader_indirect' \
+              > "$AVD_DIR/chiroot.avd/config.ini"
+          fi
+          if [ ! -f "$HOME/.android/avd/chiroot.ini" ]; then
+            echo "::error::AVD tetap tidak ada"
+            ls -la "$HOME/.android/avd" | while IFS= read -r l; do echo "::error::dir: $l"; done
+            exit 1
+          fi
+          echo "::notice::AVD siap: $(cat "$HOME/.android/avd/chiroot.ini" | tr '\n' ' ')"
+          "$EMULATOR_BIN" -avd chiroot -no-window -gpu swiftshader_indirect -noaudio \
+            -no-boot-anim -no-snapshot -camera-back none -cores 4 -memory 3072 \
+            > emulator.log 2>&1 &
+          echo $! > emulator.pid
+          # Bounded wait: fail fast with diagnostics instead of hanging forever.
+          ok=0
+          boot=""
+          for i in $(seq 1 84); do
+            if ! kill -0 "$(cat emulator.pid)" 2>/dev/null; then
+              echo "::error::Proses emulator mati lebih awal"
+              break
+            fi
+            boot=$("$ADB_BIN" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+            if [ "$boot" = "1" ]; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::Emulator gagal boot (boot_completed='$boot')"
+            tail -50 emulator.log | while IFS= read -r l; do echo "::error::emu: $l"; done
+            "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            exit 1
+          fi
+          echo "::notice::Emulator boot OK"
+
+      - name: Capture screens
+        shell: bash
+        run: |
+          set -e
+          trap 'echo "::error::capture failed: ${BASH_COMMAND} (exit $?)"' ERR
+          echo "::notice::devices: $($ADB_BIN devices | tr '\n' '|')"
+          timeout 15 "$ADB_BIN" kill-server || true
+          timeout 15 "$ADB_BIN" start-server || true
+          timeout 30 "$ADB_BIN" wait-for-device
+          # adb install kadang menggantung (server mismatch) — coba max2x.
+          installed=0
+          for attempt in 1 2; do
+            if timeout 120 "$ADB_BIN" install -r apk/app-debug.apk; then
+              installed=1
+              break
+            fi
+            echo "::warning::install attempt $attempt gagal — retry"
+            timeout 15 "$ADB_BIN" kill-server || true
+            timeout 15 "$ADB_BIN" start-server || true
+            sleep 5
+          done
+          if [ "$installed" != "1" ]; then
+            echo "::error::adb install gagal 2x"
+            timeout 20 "$ADB_BIN" devices | while IFS= read -r l; do echo "::error::dev: $l"; done
+            exit 1
+          fi
+          echo "::notice::APK terinstall"
+          # Splash (session restore in progress)
+          # Launcher-resolution evidence for the physical-TV "Open disabled"
+          # bug: both categories must resolve to SplashActivity…
+          RES_L=$(timeout 15 "$ADB_BIN" shell cmd package resolve-activity --brief \
+            -c android.intent.category.LAUNCHER id.my.chiroot.tv | tr -d '\r' | tail -1)
+          RES_B=$(timeout 15 "$ADB_BIN" shell cmd package resolve-activity --brief \
+            -c android.intent.category.LEANBACK_LAUNCHER id.my.chiroot.tv | tr -d '\r' | tail -1)
+          echo "::notice::resolve LAUNCHER -> $RES_L"
+          echo "::notice::resolve LEANBACK -> $RES_B"
+          case "$RES_L" in
+            *SplashActivity*) ;;
+            *) echo "::error::LAUNCHER does not resolve to SplashActivity"; exit 1 ;;
+          esac
+          case "$RES_B" in
+            *SplashActivity*) ;;
+            *) echo "::error::LEANBACK does not resolve to SplashActivity"; exit 1 ;;
+          esac
+          # …and launch the way launchers do (monkey + LAUNCHER category),
+          # not an explicit am start, so shot-1 proves the real launch path.
+          timeout 30 "$ADB_BIN" shell monkey -p id.my.chiroot.tv \
+            -c android.intent.category.LAUNCHER 1
+          echo "::notice::monkey LAUNCHER launch issued"
+          # Tunggu logcat "Displayed ...SplashActivity" (buffer penuh) — splash
+          # hanya route setelah frame pertama + grace400ms, jadi aman sampai6s.
+          shown=0
+          # Fallback bila "Displayed" telat tercatat: shot di ~4.65s — masih
+          # sebelum route (MIN_SPLASH_MS =5s floor).
+          start_ms=$(date +%s%3N)
+          while [ $(( $(date +%s%3N) - start_ms )) -lt 4500 ]; do
+            if timeout 5 "$ADB_BIN" logcat -d 2>/dev/null \
+              | grep -m1 -q "Displayed id.my.chiroot.tv/.ui.SplashActivity"; then
+              shown=1
+              break
+            fi
+            sleep 0.2
+          done
+          echo "::notice::splash displayed=$shown"
+          sleep 0.15
+          timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
+            | while IFS= read -r l; do echo "::notice::focus@shot1: $l"; done
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-1-splash.png
+          echo "::notice::shot-1 ok ($(stat -c%s shot-1-splash.png) bytes)"
+          # Login screen — QR session created against real Supabase
+          sleep 9
+          timeout 20 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" \
+            | while IFS= read -r l; do echo "::notice::focus@shot2: $l"; done
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-2-login-qr.png
+          echo "::notice::shot-2 ok ($(stat -c%s shot-2-login-qr.png) bytes)"
+          # Move focus to the secondary button to prove D-pad focus states
+          timeout 30 "$ADB_BIN" shell input keyevent 22
+          sleep 1
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-3-login-focus.png
+          echo "::notice::shot-3 ok ($(stat -c%s shot-3-login-focus.png) bytes)"
+
+          # --- shot-11: Google OAuth launch (Login is top, focus was moved
+          # RIGHT to "Muat Ulang QR" for shot-3 → LEFT back to Google → ENTER) ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-11-google-oauth.png
+          echo "::notice::shot-11 ok ($(stat -c%s shot-11-google-oauth.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | { grep -E "ChirootGoogleLogin|ActivityNotFound|accounts.google|chromium|oauth" || true; } \
+            | tail -8 | while IFS= read -r l; do echo "::notice::oauth: $l"; done || true
+          timeout 15 "$ADB_BIN" shell input keyevent 4    # BACK from browser/error
+          sleep 1
+
+          # ===== Milestone C: shell + every screen (guest mode, real data) =====
+          # Songs (public catalog, loaded from Supabase)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4-songs.png
+          echo "::notice::shot-4 ok ($(stat -c%s shot-4-songs.png) bytes)"
+          # Prove grid focus: RIGHT → search, DOWN → kartu lagu (lime ring)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-4b-focus-grid.png
+          echo "::notice::shot-4b ok ($(stat -c%s shot-4b-focus-grid.png) bytes)"
+          # Reset shell (fresh instance → nav focus default Songs)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 2.5
+          # D-pad DOWN + ENTER → My Songs (honest guest state)
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-5-mysongs.png
+          echo "::notice::shot-5 ok ($(stat -c%s shot-5-mysongs.png) bytes)"
+          # DOWN + ENTER → Discover
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-6-discover.png
+          echo "::notice::shot-6 ok ($(stat -c%s shot-6-discover.png) bytes)"
+          # DOWN + ENTER → Playlists (public list)
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-7-playlists.png
+          echo "::notice::shot-7 ok ($(stat -c%s shot-7-playlists.png) bytes)"
+          # DOWN + ENTER → Settings
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-8-settings.png
+          echo "::notice::shot-8 ok ($(stat -c%s shot-8-settings.png) bytes)"
+          # Back to Songs (UP×4 + ENTER), RIGHT to search, type a real title
+          for i in 1 2 3 4; do timeout 10 "$ADB_BIN" shell input keyevent 19; sleep 0.3; done
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          timeout 15 "$ADB_BIN" shell input text Snowman
+          sleep 2
+          # Tutup keyboard agar hasil query yang terlihat (bukan IME)
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.6
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-9-search.png
+          echo "::notice::shot-9 ok ($(stat -c%s shot-9-search.png) bytes)"
+          # Playlist detail via deep link (real public playlist id)
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity \
+            --es open_playlist 4d10063f-a43d-44d2-9620-20ef4625f6eb
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-10-playlist-detail.png
+          echo "::notice::shot-10 ok ($(stat -c%s shot-10-playlist-detail.png) bytes)"
+
+          # --- shot-12: deep-link callback (invalid code → PKCE exchange → error state) ---
+          timeout 30 "$ADB_BIN" shell am start -a android.intent.action.VIEW \
+            -d "chiroottv://auth-callback?code=invalid_ci_probe"
+          sleep 4
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-12-callback.png
+          echo "::notice::shot-12 ok ($(stat -c%s shot-12-callback.png) bytes)"
+          timeout 15 "$ADB_BIN" logcat -d -t 500 2>/dev/null \
+            | { grep -E "ChirootAuthCallback|PKCE|token|invalid" || true; } \
+            | tail -8 | while IFS= read -r l; do echo "::notice::callback: $l"; done || true
+          ls -la shot-*.png
+
+          # --- shot-14: collapsible sidebar. shot-12 leaves the app on the
+          # login screen (invalid-code callback) → force-stop + fresh Main
+          # (deterministic onCreate focus), then D-pad: UP → toggle (explicit
+          # nextFocusUp), ENTER → collapse; assert + shoot + expand back. ---
+          timeout 15 "$ADB_BIN" shell am force-stop id.my.chiroot.tv
+          sleep 1
+          timeout 30 "$ADB_BIN" shell am start -n id.my.chiroot.tv/.ui.MainActivity
+          sleep 3
+          timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null \
+            | grep -m2 mCurrentFocus | while IFS= read -r l; do echo "::notice::focus-before: $l"; done || true
+          timeout 15 "$ADB_BIN" shell input keyevent 19
+          sleep 0.5
+          timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null \
+            | grep -m2 mCurrentFocus | while IFS= read -r l; do echo "::notice::focus-after-up: $l"; done || true
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          # uiautomator dump can flake/hang on API29 — retry once, keep output.
+          for attempt in 1 2; do
+            timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+              > /tmp/dump_out.txt 2>/tmp/dump_err.txt || true
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml \
+              > /tmp/ui_collapsed.xml 2>/dev/null || true
+            if [ -s /tmp/ui_collapsed.xml ]; then break; fi
+            echo "::warning::uiautomator dump attempt $attempt kosong — retry"
+            sleep 1
+          done
+          { cat /tmp/dump_out.txt 2>/dev/null; cat /tmp/dump_err.txt 2>/dev/null; } \
+            | while IFS= read -r l; do echo "::notice::dump: $l"; done || true
+          if [ ! -s /tmp/ui_collapsed.xml ]; then
+            echo "::error::uiautomator dump kosong setelah 2 percobaan"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import re, sys
+          try:
+              x = open('/tmp/ui_collapsed.xml', encoding='utf-8', errors='replace').read()
+          except FileNotFoundError:
+              print('::error::uiautomator dump missing'); sys.exit(1)
+          rail = None; songs = None
+          for m in re.finditer(r'<node[^>]*>', x):
+              tag = m.group(0)
+              if 'id.my.chiroot.tv:id/nav_rail' in tag:
+                  rail = tag
+              if 'id.my.chiroot.tv:id/nav_songs' in tag:
+                  songs = tag
+          if rail is None:
+              print('::notice::dump-head: ' + x[:400].replace('\n', ' '))
+          assert rail, 'nav_rail node missing from dump'
+          b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', rail)
+          assert b, 'nav_rail bounds missing'
+          w = int(b.group(3)) - int(b.group(1))
+          print(f'::notice::rail width after ENTER = {w}px (expanded 432, collapsed 144)')
+          assert w < 220, f'rail did not collapse (width={w}px, expanded is 432px)'
+          if songs is not None:
+              t = re.search(r'text="([^"]*)"', songs)
+              assert t and t.group(1) == '', f'nav label still present: {t.group(1)!r}'
+          print('collapsed sidebar verified: icons-only rail')
+          PY
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-14-collapsed-sidebar.png
+          echo "::notice::shot-14 ok ($(stat -c%s shot-14-collapsed-sidebar.png) bytes)"
+          # Expand back (toggle keeps focus after the animation)
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+
+
+      - name: "Overflow card UI (shots 21-24)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          cat > /tmp/focus_id.py <<'PYEOF'
+          import re
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'focused="true"' in g:
+                  mm = re.search(r'resource-id="([^"]*)"', g)
+                  rid = mm.group(1) if mm else ''
+                  print(rid if rid else 'NO-ID')
+                  break
+          else:
+              print('')
+          PYEOF
+          cat > /tmp/select_item.py <<'PYEOF'
+          import re, sys
+          target = int(sys.argv[1])
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          sel = -1
+          i = 0
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'android:id/text1"' in g:
+                  if 'selected="true"' in g:
+                      sel = i
+                  i += 1
+          print(sel)
+          sys.exit(0 if sel == target else 1)
+          PYEOF
+          select_menu_item() {
+            local target="$1" label="$2" attempt sel
+            for attempt in $(seq 1 14); do
+              dump_ui
+              sel=$(python3 /tmp/select_item.py "$target" 2>/dev/null || true)
+              if [ "$sel" = "$target" ]; then
+                echo "menu selection=$label (idx $target)"
+                return 0
+              fi
+              if [ -z "$sel" ] || [ "$sel" = "-1" ] || [ "$sel" -lt "$target" ]; then
+                timeout 10 "$ADB_BIN" shell input keyevent 20
+              else
+                timeout 10 "$ADB_BIN" shell input keyevent 19
+              fi
+              sleep 0.35
+            done
+            echo "::error::cannot select $label (idx $target) last=$sel"
+            return 1
+          }
+          wait_for_cards() {
+            local attempt
+            for attempt in $(seq 1 15); do
+              dump_ui
+              if grep -q 'song_card' /tmp/uidump.xml 2>/dev/null; then
+                echo "grid ready (attempt $attempt)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::song grid never appeared"
+            return 1
+          }
+          get_focus() {
+            local attempt fid=""
+            for attempt in 1 2 3 4; do
+              dump_ui
+              fid=$(python3 /tmp/focus_id.py 2>/dev/null || true)
+              if [ -n "$fid" ]; then
+                printf '%s' "$fid"
+                return 0
+              fi
+              sleep 0.6
+            done
+            printf '%s' "$fid"
+            return 0
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_title() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//'
+          }
+          tick_qsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          # focus=toggle after shot-14 → RIGHT search → shot-21 (cards+⋮)
+          # cold-start guard: wait until the grid is bound before sending keys
+          wait_for_cards
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.6
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-21-songs-cards.png
+          echo "::notice::shot-21 ok ($(stat -c%s shot-21-songs-cards.png) bytes)"
+          # DOWN → card focused → shot-22
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.6
+          FID=$(get_focus)
+          echo "overflow card focus='$FID'"
+          case "$FID" in
+            *song_menu_dot) echo "::error::focus on dot, expected card"; exit 1 ;;
+          esac
+          test -n "$FID" || { echo "::error::no focus on card"; exit 1; }
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-22-card-focused.png
+          echo "::notice::shot-22 ok ($(stat -c%s shot-22-card-focused.png) bytes)"
+          # RIGHT → its ⋮ focused → shot-23
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.5
+          FID=$(get_focus)
+          echo "overflow dot focus='$FID'"
+          case "$FID" in
+            *song_menu_dot) ;;
+            *) echo "::error::RIGHT did not focus dot (got '$FID')"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-23-dot-focused.png
+          echo "::notice::shot-23 ok ($(stat -c%s shot-23-dot-focused.png) bytes)"
+          # ENTER on dot opens the options sheet (no playback)
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          select_menu_item 0 "Putar"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-24-options-menu.png
+          echo "::notice::shot-24 ok ($(stat -c%s shot-24-options-menu.png) bytes)"
+          # BACK closes the sheet and restores focus to the exact dot
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.8
+          FID=$(get_focus)
+          echo "focus after BACK='$FID'"
+          case "$FID" in
+            *song_menu_dot) echo "::notice::overflow: focus restored to dot" ;;
+            *) echo "::error::BACK did not restore focus to dot (got '$FID')"; exit 1 ;;
+          esac
+          # Reachability: dots of the next two grid rows via DOWN (+RIGHT)
+          for row in 2 3; do
+            timeout 15 "$ADB_BIN" shell input keyevent 20
+            sleep 0.5
+            FID=$(get_focus)
+            case "$FID" in
+              *song_menu_dot) ;;
+              *) timeout 15 "$ADB_BIN" shell input keyevent 22
+                 sleep 0.4
+                 FID=$(get_focus) ;;
+            esac
+            case "$FID" in
+              *song_menu_dot) echo "::notice::overflow: row $row dot reachable ($FID)" ;;
+              *) echo "::error::row $row dot unreachable (focus='$FID')"; exit 1 ;;
+            esac
+          done
+          # Land back on a card for the direct-play step
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          FID=$(get_focus)
+          case "$FID" in
+            *song_menu_dot) echo "::error::LEFT kept focus on dot"; exit 1 ;;
+            *) echo "::notice::overflow: back on card ('$FID')" ;;
+          esac
+
+      - name: "Playback: start song + mini-player (shot-15)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          cat > /tmp/focus_id.py <<'PYEOF'
+          import re
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'focused="true"' in g:
+                  mm = re.search(r'resource-id="([^"]*)"', g)
+                  rid = mm.group(1) if mm else ''
+                  print(rid if rid else 'NO-ID')
+                  break
+          else:
+              print('')
+          PYEOF
+          cat > /tmp/select_item.py <<'PYEOF'
+          import re, sys
+          target = int(sys.argv[1])
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          sel = -1
+          i = 0
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'android:id/text1"' in g:
+                  if 'selected="true"' in g:
+                      sel = i
+                  i += 1
+          print(sel)
+          sys.exit(0 if sel == target else 1)
+          PYEOF
+          select_menu_item() {
+            local target="$1" label="$2" attempt sel
+            for attempt in $(seq 1 14); do
+              dump_ui
+              sel=$(python3 /tmp/select_item.py "$target" 2>/dev/null || true)
+              if [ "$sel" = "$target" ]; then
+                echo "menu selection=$label (idx $target)"
+                return 0
+              fi
+              if [ -z "$sel" ] || [ "$sel" = "-1" ] || [ "$sel" -lt "$target" ]; then
+                timeout 10 "$ADB_BIN" shell input keyevent 20
+              else
+                timeout 10 "$ADB_BIN" shell input keyevent 19
+              fi
+              sleep 0.35
+            done
+            echo "::error::cannot select $label (idx $target) last=$sel"
+            return 1
+          }
+          wait_for_cards() {
+            local attempt
+            for attempt in $(seq 1 15); do
+              dump_ui
+              if grep -q 'song_card' /tmp/uidump.xml 2>/dev/null; then
+                echo "grid ready (attempt $attempt)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::song grid never appeared"
+            return 1
+          }
+          get_focus() {
+            local attempt fid=""
+            for attempt in 1 2 3 4; do
+              dump_ui
+              fid=$(python3 /tmp/focus_id.py 2>/dev/null || true)
+              if [ -n "$fid" ]; then
+                printf '%s' "$fid"
+                return 0
+              fi
+              sleep 0.6
+            done
+            printf '%s' "$fid"
+            return 0
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_title() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//'
+          }
+          tick_qsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          # Focus is on a song card (previous step) — ENTER = play directly.
+          wait_for_cards
+          FID=$(get_focus)
+          echo "S1 start focus='$FID'"
+          case "$FID" in
+            *song_menu_dot) echo "::error::S1 focus on dot, expected card"; exit 1 ;;
+          esac
+          test -n "$FID" || { echo "::error::S1 no focus on card"; exit 1; }
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          echo "::notice::S1: card ENTER = direct play (no sheet)"
+          sleep 10
+          dump_ui
+          python3 - <<'PY'
+          import re, sys
+          def fail(msg):
+              print(f'::error::S1 mini: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              if not x.strip():
+                  fail('EMPTY ui dump after play (uiautomator failed)')
+              if 'select_dialog_listview' in x:
+                  fail('options sheet opened on card ENTER - must play directly')
+              if 'id.my.chiroot.tv:id/mini_player' not in x:
+                  fail('mini-player NOT visible after play - head: '
+                       + x[:350].replace(chr(10), ' '))
+              print('::notice::S1: mini-player visible (direct play worked)')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
+          PY
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-15-songs-miniplayer.png
+          echo "::notice::shot-15 ok ($(stat -c%s shot-15-songs-miniplayer.png) bytes)"
+
+          # test9: opening the options dot must NOT interrupt playback
+          POS_A=$(tick_pos)
+          ST_A=$(tick_status)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          FID=$(get_focus)
+          case "$FID" in
+            *song_menu_dot) ;;
+            *) echo "::error::expected dot focus before menu (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          dump_ui
+          grep -q 'Putar' /tmp/uidump.xml || { echo "::error::menu did not open"; exit 1; }
+          sleep 2
+          POS_B=$(tick_pos)
+          ST_B=$(tick_status)
+          echo "menu-while-playing: pos $POS_A -> $POS_B status $ST_A -> $ST_B"
+          if [ "$ST_B" != "PLAYING" ] || [ -z "$POS_B" ] || [ "$POS_B" -le "$POS_A" ]; then
+            echo "::error::opening menu interrupted playback (pos $POS_A->$POS_B status $ST_B)"
+            exit 1
+          fi
+          echo "::notice::S1: menu open while playing - playback continues"
+
+          # test4: Tambah ke antrean (guest item idx 2)
+          Q0=$(tick_qsize)
+          select_menu_item 2 "Tambah ke antrean"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          Q1=$(tick_qsize)
+          echo "qsize $Q0 -> $Q1"
+          if [ -z "$Q0" ] || [ -z "$Q1" ] || [ "$Q1" -le "$Q0" ]; then
+            echo "::error::add-to-queue did not grow the queue ($Q0 -> $Q1)"
+            exit 1
+          fi
+          echo "::notice::S1: add-to-queue ok ($Q0 -> $Q1)"
+          FID=$(get_focus)
+          case "$FID" in
+            *song_menu_dot) echo "::notice::S1: focus back on dot after action" ;;
+            *) echo "::error::focus lost after sheet action (got '$FID')"; exit 1 ;;
+          esac
+
+          # test3: menu Putar on ANOTHER card switches the playing song
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.5
+          FID=$(get_focus)
+          case "$FID" in
+            *song_menu_dot) echo "::error::DOWN landed on dot (got '$FID')"; exit 1 ;;
+          esac
+          T_OLD=$(tick_title)
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          FID=$(get_focus)
+          case "$FID" in
+            *song_menu_dot) ;;
+            *) echo "::error::expected dot on second card (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          select_menu_item 0 "Putar"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          T_NEW=$(tick_title)
+          echo "switch: '$T_OLD' -> '$T_NEW'"
+          if [ -z "$T_NEW" ] || [ "$T_NEW" = "$T_OLD" ]; then
+            echo "::error::menu Putar did not switch the playing song ('$T_OLD' -> '$T_NEW')"
+            exit 1
+          fi
+          echo "::notice::S1: menu Putar switched song -> '$T_NEW'"
+          # sheet dismissed; land on that card for the Now Playing step
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+
+      - name: "Playback: Now Playing position/next/pause (shots 16-17)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          # Walk focus to mini_open from wherever S1 left it:
+          #   mini_* controls -> UP; nav rail -> DOWN; grid/search -> LEFT.
+          lastfid=""
+          stuck=0
+          for step in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32; do
+            dump_ui
+            FID=$(python3 -c "
+          import re
+          x=open('/tmp/uidump.xml',encoding='utf-8',errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>',x):
+              g=t.group(0)
+              if 'focused=\"true\"' in g:
+                  mm=re.search(r'resource-id=\"([^\"]*)\"',g)
+                  rid=mm.group(1) if mm else '?'
+                  print('' if rid.endswith(':song_card') or rid.endswith(':track_row') else rid); break
+          else:
+              print('')
+          " 2>>/tmp/fiderr.log || true)
+            echo "S2 walk step=$step focus=$FID"
+            case "$FID" in
+              *"/mini_open") break ;;
+              *"/mini_queue") timeout 10 "$ADB_BIN" shell input keyevent 22 ;;
+              *"/mini_"*) timeout 10 "$ADB_BIN" shell input keyevent 19 ;;
+              *"/nav_"*|*"/rail"*) timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
+              *) timeout 10 "$ADB_BIN" shell input keyevent 21 ;;
+            esac
+            if [ -z "$FID" ]; then
+              echo "::notice::S2 empty focus — fiderr: $(tail -3 /tmp/fiderr.log 2>/dev/null | tr '\n' ' ')"
+              # No focused view: a DPAD event makes the hierarchy pick one.
+              timeout 10 "$ADB_BIN" shell input keyevent 20
+            elif [ "$FID" = "$lastfid" ]; then
+              stuck=$((stuck+1))
+              if [ "$stuck" -ge 4 ]; then
+                echo "::error::S2 focus stuck at $FID | fiderr: $(tail -5 /tmp/fiderr.log 2>/dev/null | tr '\n' ' ') | dump: $(head -c 240 /tmp/uidump.xml | tr '\n' ' ')"
+                exit 1
+              fi
+            else
+              stuck=0
+            fi
+            lastfid="$FID"
+            sleep 0.6
+          done
+          dump_ui
+          python3 - <<'PY'
+          import re, sys
+          def fail(msg):
+              print(f'::error::S2 focus: {msg}'); sys.exit(1)
+          try:
+              x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+              focused = []
+              for t in re.finditer(r'<node[^>]*>', x):
+                  g = t.group(0)
+                  if 'focused="true"' in g:
+                      mm = re.search(r'resource-id="([^"]*)"', g)
+                      focused.append(mm.group(1) if mm else '?')
+              if not focused or not focused[0].endswith('/mini_open'):
+                  fail(f'focus not on mini_open: {focused!r}')
+              print('::notice::S2: focus=mini_open')
+          except SystemExit:
+              raise
+          except Exception as e:
+              fail(f'{type(e).__name__}: {e}')
+          PY
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 2
+          WFOCUS=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+          echo "S2 np focus: $WFOCUS"
+          case "$WFOCUS" in
+            *NowPlayingActivity*) echo "::notice::S2: Now Playing open" ;;
+            *) echo "::error::S2 Now Playing did not open: $WFOCUS"; exit 1 ;;
+          esac
+          # Position from PlaybackTick logcat — np_pos is excluded from the
+          # accessibility tree on purpose so dumps stay idle-able.
+          POS0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S2 pos t0='$POS0'"
+          test -n "$POS0" || { echo "::error::S2 no PlaybackTick line yet"; exit 1; }
+          sleep 3
+          POS1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S2 pos t1='$POS1'"
+          if [ -z "$POS1" ] || [ "$POS1" -le "$POS0" ]; then
+            echo "::error::S2 position did NOT advance: $POS0 -> $POS1"
+            exit 1
+          fi
+          echo "::notice::S2: position advanced ${POS0}s -> ${POS1}s"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-16-nowplaying-playing.png
+          echo "::notice::shot-16 ok ($(stat -c%s shot-16-nowplaying-playing.png) bytes)"
+
+          # Next: focus play → RIGHT Next → ENTER → title changes (logcat)
+          T1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//')
+          echo "S2 title t0='$T1'"
+          test -n "$T1" || { echo "::error::S2 no title in PlaybackTick"; exit 1; }
+          timeout 15 "$ADB_BIN" shell input keyevent 22
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 3
+          T2=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//')
+          echo "S2 title t1='$T2'"
+          if [ -z "$T2" ] || [ "$T2" = "$T1" ]; then
+            echo "::error::S2 next() did not change track: '$T1' -> '$T2'"
+            exit 1
+          fi
+          echo "::notice::S2: next() ok '$T1' -> '$T2'"
+          # Pause: focus is on NEXT after next() — LEFT back to PLAY, ENTER
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          P0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          S0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2)
+          echo "S2 pause: pos=$P0 status=$S0"
+          sleep 2.5
+          P1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          S1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2)
+          echo "S2 pause later: pos=$P1 status=$S1"
+          if [ "$S1" != "PAUSED" ] || [ -z "$P1" ] || [ "$P1" != "$P0" ]; then
+            echo "::error::S2 pause failed: pos $P0->$P1 status $S0->$S1 (want frozen + PAUSED)"
+            exit 1
+          fi
+          echo "::notice::S2: pause verified (frozen ${P0}s + PAUSED)"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-17-nowplaying-paused.png
+          echo "::notice::shot-17 ok ($(stat -c%s shot-17-nowplaying-paused.png) bytes)"
+
+      - name: "Playback: seek + queue (shots 20/19)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          # Resume → focus seek → RIGHT×6 → position jumps (logcat)
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          SK0=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S3 seek from='$SK0'"
+          test -n "$SK0" || { echo "::error::S3 no pos before seek"; exit 1; }
+          timeout 15 "$ADB_BIN" shell input keyevent 19
+          sleep 0.4
+          for i in 1 2 3 4 5 6; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.25; done
+          sleep 1.5
+          SK1=$(timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2)
+          echo "S3 seek to='$SK1'"
+          if [ -z "$SK1" ] || [ "$SK1" -lt $((SK0 + 5)) ]; then
+            echo "::error::S3 seek did not jump: ${SK0}s -> ${SK1}s (want >= +5)"
+            exit 1
+          fi
+          echo "::notice::S3: seek ok ${SK0}s -> ${SK1}s"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-20-dpad-focused-controls.png
+          echo "::notice::shot-20 ok ($(stat -c%s shot-20-dpad-focused-controls.png) bytes)"
+
+          # Queue (Milestone E): DOWN play → RIGHT×3 (next, repeat,
+          # queue) → ENTER opens the dedicated QueueActivity. NP cannot be
+          # dumped while its position ticks, so verify via window focus and
+          # retry the key path once if focus landed elsewhere.
+          QOPEN=""
+          for attempt in 1 2; do
+            timeout 15 "$ADB_BIN" shell input keyevent 20
+            sleep 0.4
+            for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.3; done
+            timeout 15 "$ADB_BIN" shell input keyevent 23
+            sleep 1.5
+            QWIN=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep mCurrentFocus | tail -1)
+            echo "S3 queue open attempt=$attempt focus: $QWIN"
+            case "$QWIN" in
+              *QueueActivity*) QOPEN=1; break ;;
+            esac
+          done
+          if [ -z "$QOPEN" ]; then
+            echo "::error::S3 QueueActivity not focused (got '$QWIN')"
+            exit 1
+          fi
+          Q1=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1)
+          ROWS=$(echo "$Q1" | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          echo "S3 queue log: '$Q1'"
+          if [ -z "$Q1" ] || [ -z "$ROWS" ] || [ "$ROWS" -lt 1 ]; then
+            echo "::error::S3 queue screen not shown with upcoming rows (log='$Q1')"
+            exit 1
+          fi
+          echo "::notice::S3: queue screen open with $ROWS upcoming"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-19-queue-preview.png
+          echo "::notice::shot-19 ok ($(stat -c%s shot-19-queue-preview.png) bytes)"
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.8
+          QWIN2=$(timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep mCurrentFocus | tail -1)
+          Q2=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity closed' | tail -1)
+          case "$QWIN2" in
+            *NowPlayingActivity*) ;;
+            *) echo "::error::S3 BACK did not return to NowPlaying (got '$QWIN2')"; exit 1 ;;
+          esac
+          if [ -z "$Q2" ]; then
+            echo "::error::S3 no QueueActivity closed log after BACK"
+            exit 1
+          fi
+          echo "::notice::S3: queue screen closed via BACK"
+
+      - name: "Playback: offline buffering/error + recovery (shot 18)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            # Fresh file only; capture WHY uiautomator fails; fall back to
+            # exec-out /dev/tty then dumpsys view hierarchy.
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          # Offline: cut network hard (wifi+data+airplane — emulators may
+          # route via ethernet), seek past buffer → buffering/error → recover.
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          timeout 15 "$ADB_BIN" shell svc wifi disable
+          timeout 15 "$ADB_BIN" shell svc data disable || true
+          timeout 15 "$ADB_BIN" shell cmd connectivity airplane-mode enable || true
+          sleep 2
+          PING=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -2 | tr '\n' ' ' || true)
+          echo "S4 ping after cut: $PING"
+          for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 21; sleep 0.25; done
+          timeout 15 "$ADB_BIN" shell input keyevent 19
+          sleep 0.4
+          POSB=$(tick_pos)
+          for i in $(seq 1 15); do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.1; done
+          sleep 1
+          POSA=$(tick_pos)
+          echo "S4 seek: pos $POSB -> $POSA"
+          if [ -n "$POSB" ] && [ -n "$POSA" ] && [ "$POSA" -lt $((POSB + 10)) ]; then
+            echo "::error::S4 seek did not jump (pos $POSB -> $POSA) — focus likely wrong"
+            exit 1
+          fi
+          ST=""
+          for i in $(seq 1 12); do
+            ST=$(tick_status)
+            echo "S4 offline poll $i: status=$ST pos=$(tick_pos)"
+            case "$ST" in
+              BUFFERING|ERROR) break ;;
+            esac
+            sleep 2
+          done
+          case "$ST" in
+            BUFFERING|ERROR) echo "::notice::S4: offline state = $ST" ;;
+            *) echo "::error::S4 expected BUFFERING/ERROR after network cut, got '$ST' (ping: $PING)"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18-buffering.png
+          echo "::notice::shot-18 ok ($(stat -c%s shot-18-buffering.png) bytes)"
+          sleep 9
+          ST2=$(tick_status)
+          echo "S4 settled: status=$ST2 pos=$(tick_pos)"
+          case "$ST2" in
+            BUFFERING|ERROR) echo "::notice::S4: settled state = $ST2" ;;
+            *) echo "::error::S4 expected buffering/error settled, got '$ST2'"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-18b-playback-error.png
+          echo "::notice::shot-18b ok ($(stat -c%s shot-18b-playback-error.png) bytes)"
+
+          # Reconnect → ENTER (retry auto-focused on fresh error) → recover
+          timeout 15 "$ADB_BIN" shell cmd connectivity airplane-mode disable || true
+          timeout 15 "$ADB_BIN" shell svc data enable || true
+          timeout 15 "$ADB_BIN" shell svc wifi enable
+          sleep 5
+          PING2=$(timeout 8 "$ADB_BIN" shell ping -c 2 -W 2 astuagdezahmuuwjoghf.supabase.co 2>&1 | tail -1 || true)
+          echo "S4 ping after restore: $PING2"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          ST3=""
+          for i in $(seq 1 12); do
+            ST3=$(tick_status)
+            echo "S4 recovery poll $i: status=$ST3 pos=$(tick_pos)"
+            case "$ST3" in
+              PLAYING) break ;;
+            esac
+            sleep 2
+          done
+          if [ "$ST3" != "PLAYING" ]; then
+            echo "::error::S4 retry did not recover, last status='$ST3' (ping: $PING2)"
+            exit 1
+          fi
+          echo "::notice::S4: recovery = PLAYING"
+          echo "::notice::Milestone D playback steps complete"
+
+      - name: "Queue interface (shots 25-30)"
+        shell: bash
+        run: |
+          set -e
+          onfail_log() {
+            timeout 25 "$ADB_BIN" logcat -d -t 3000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayerImpl|MediaSessionService|MediaController|FATAL EXCEPTION|Unable to start service|chiroot.tv' \
+              | grep -v 'Input\|RuntimeInit\|LockProfiling\|AccessibilityNodeInfoDumper\|ProfileInstaller' \
+              | tail -30 | sed 's/^/::error::logcat: /' || true
+            timeout 15 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null \
+              | grep -E 'ServiceRecord|isStarted|app=|Connection' | head -12 \
+              | sed 's/^/::error::svc: /' || true
+          }
+          trap 'echo "::error::playback failed: ${BASH_COMMAND} (exit $?)"; onfail_log' ERR
+          dump_ui() {
+            timeout 15 "$ADB_BIN" shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+            : > /tmp/dumperr.log
+            ok=0
+            for _try in 1 2 3; do
+              if timeout 45 "$ADB_BIN" shell uiautomator dump /sdcard/ui.xml \
+                  2>>/tmp/dumperr.log; then
+                ok=1; break
+              fi
+              echo "uiautomator try $_try failed" >> /tmp/dumperr.log
+              sleep 1
+            done
+            if [ "$ok" = "1" ]; then
+              timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml > /tmp/uidump.xml 2>/dev/null || true
+            else
+              timeout 45 "$ADB_BIN" exec-out uiautomator dump /dev/tty \
+                  > /tmp/uidump_raw.txt 2>>/tmp/dumperr.log || true
+              if grep -q '<hierarchy' /tmp/uidump_raw.txt 2>/dev/null; then
+                sed -n '/<?xml/,$p' /tmp/uidump_raw.txt > /tmp/uidump.xml || true
+              else
+                timeout 20 "$ADB_BIN" shell dumpsys activity top \
+                    > /tmp/uidump.xml 2>/dev/null || true
+                echo "FALLBACK dumpsys activity top used" >> /tmp/dumperr.log
+              fi
+            fi
+          }
+          cat > /tmp/focus_id.py <<'PYEOF'
+          import re
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'focused="true"' in g:
+                  mm = re.search(r'resource-id="([^"]*)"', g)
+                  rid = mm.group(1) if mm else ''
+                  print(rid if rid else 'NO-ID')
+                  break
+          else:
+              print('')
+          PYEOF
+          cat > /tmp/select_item.py <<'PYEOF'
+          import re, sys
+          target = int(sys.argv[1])
+          x = open('/tmp/uidump.xml', encoding='utf-8', errors='replace').read()
+          sel = -1
+          i = 0
+          for t in re.finditer(r'<node[^>]*>', x):
+              g = t.group(0)
+              if 'android:id/text1"' in g:
+                  if 'selected="true"' in g:
+                      sel = i
+                  i += 1
+          print(sel)
+          sys.exit(0 if sel == target else 1)
+          PYEOF
+          select_menu_item() {
+            local target="$1" label="$2" attempt sel
+            for attempt in $(seq 1 14); do
+              dump_ui
+              sel=$(python3 /tmp/select_item.py "$target" 2>/dev/null || true)
+              if [ "$sel" = "$target" ]; then
+                echo "menu selection=$label (idx $target)"
+                return 0
+              fi
+              if [ -z "$sel" ] || [ "$sel" = "-1" ] || [ "$sel" -lt "$target" ]; then
+                timeout 10 "$ADB_BIN" shell input keyevent 20
+              else
+                timeout 10 "$ADB_BIN" shell input keyevent 19
+              fi
+              sleep 0.35
+            done
+            echo "::error::cannot select $label (idx $target) last=$sel"
+            return 1
+          }
+          wait_for_cards() {
+            local attempt
+            for attempt in $(seq 1 15); do
+              dump_ui
+              if grep -q 'song_card' /tmp/uidump.xml 2>/dev/null; then
+                echo "grid ready (attempt $attempt)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::song grid never appeared"
+            return 1
+          }
+          get_focus() {
+            local attempt fid=""
+            for attempt in 1 2 3 4; do
+              dump_ui
+              fid=$(python3 /tmp/focus_id.py 2>/dev/null || true)
+              if [ -n "$fid" ]; then
+                printf '%s' "$fid"
+                return 0
+              fi
+              sleep 0.6
+            done
+            printf '%s' "$fid"
+            return 0
+          }
+          tick_pos() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'pos=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          tick_status() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'status=[A-Z]*' | tail -1 | cut -d= -f2
+          }
+          tick_title() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'title=.*' | tail -1 | sed 's/^title=//'
+          }
+          tick_qsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'qsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          # focus=toggle after shot-14 → RIGHT search → shot-21 (cards+⋮)
+          tick_cqsize() {
+            timeout 15 "$ADB_BIN" logcat -d -s PlaybackTick 2>/dev/null \
+              | grep -o 'cqsize=[0-9]*' | tail -1 | cut -d= -f2
+          }
+          win_focus() {
+            timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null \
+              | grep mCurrentFocus | tail -1
+          }
+
+          # --- Phase A: open from Now Playing. The NP screen cannot be
+          # uiautomator-dumped while its position text ticks (documented
+          # Milestone D limitation), so use the proven key path:
+          # DOWN (seek thumb -> play) then RIGHT x3 (next, repeat, queue).
+          # win_focus verifies; a couple of retries absorb odd focus starts.
+          QOPEN=""
+          for attempt in 1 2 3; do
+            timeout 15 "$ADB_BIN" shell input keyevent 20
+            sleep 0.35
+            for i in 1 2 3; do timeout 10 "$ADB_BIN" shell input keyevent 22; sleep 0.28; done
+            timeout 15 "$ADB_BIN" shell input keyevent 23
+            sleep 1.3
+            QWIN=$(win_focus)
+            echo "Q open attempt=$attempt focus=$QWIN"
+            case "$QWIN" in
+              *QueueActivity*) QOPEN=1; break ;;
+            esac
+          done
+          if [ -z "$QOPEN" ]; then
+            echo "::error::Q: QueueActivity not focused from NP (last '$QWIN')"
+            exit 1
+          fi
+          Q1=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1)
+          ROWS=$(echo "$Q1" | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          QS=$(tick_qsize); QC=$(tick_cqsize)
+          echo "Q open: rows='$ROWS' qsize=$QS cqsize=$QC"
+          if [ -z "$ROWS" ] || [ "$ROWS" -lt 1 ]; then
+            echo "::error::Q: no upcoming rows on open (log='$Q1')"
+            exit 1
+          fi
+          if [ -z "$QS" ] || [ "$QS" != "$QC" ]; then
+            echo "::error::Q: queue/timeline mismatch qsize=$QS cqsize=$QC"
+            exit 1
+          fi
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-25-queue-songs.png
+          echo "::notice::shot-25 ok ($(stat -c%s shot-25-queue-songs.png) bytes)"
+          echo "::notice::Q phase A ok"
+
+          # --- Phase B: back to shell, reopen from the mini-player ---
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.8
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 1.0
+          lastfid=""
+          for step in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+            dump_ui
+            FID=$(get_focus)
+            echo "Q-walk mini step=$step focus=$FID"
+            case "$FID" in
+              *mini_queue) break ;;
+              *mini_open) timeout 10 "$ADB_BIN" shell input keyevent 21 ;;
+              *mini_play_pause) timeout 10 "$ADB_BIN" shell input keyevent 22 ;;
+              *song_card|*song_menu_dot|*nav_*|*queue_row)
+                timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
+              *) timeout 10 "$ADB_BIN" shell input keyevent 20 ;;
+            esac
+            sleep 0.4
+          done
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *mini_queue) ;;
+            *) echo "::error::Q: mini queue button not reached (focus='$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.5
+          QWIN=$(win_focus)
+          case "$QWIN" in
+            *QueueActivity*) ;;
+            *) echo "::error::Q: QueueActivity not focused from mini (got '$QWIN')"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-26-queue-current.png
+          echo "::notice::shot-26 ok ($(stat -c%s shot-26-queue-current.png) bytes)"
+          echo "::notice::Q phase B ok"
+
+          # --- Phase C: first upcoming row focused ---
+          dump_ui
+          FID=$(get_focus)
+          echo "Q row focus='$FID'"
+          case "$FID" in
+            *q_act_*|*queue_close)
+              echo "::error::Q: expected a queue row, got '$FID'"; exit 1 ;;
+            *queue_row|NO-ID) ;;
+            *) echo "::error::Q: unexpected row focus '$FID'"; exit 1 ;;
+          esac
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-27-queue-focused.png
+          echo "::notice::shot-27 ok ($(stat -c%s shot-27-queue-focused.png) bytes)"
+          echo "::notice::Q phase C ok"
+
+          # --- Phase D: reorder mode (rail -> Atur urutan -> move -> save) ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_play) ;;
+            *) echo "::error::Q: LEFT did not reach rail (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.3
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_reorder) ;;
+            *) echo "::error::Q: reorder action not focused (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          RON=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'reorder on entry=' | tail -1)
+          if [ -z "$RON" ]; then
+            echo "::error::Q: reorder mode did not start"
+            exit 1
+          fi
+          echo "::notice::Q: $RON"
+          timeout 15 "$ADB_BIN" shell input keyevent 20
+          sleep 0.7
+          RMOV=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'moved entry=' | tail -1)
+          if [ -z "$RMOV" ]; then
+            echo "::error::Q: reorder DOWN did not move the entry"
+            exit 1
+          fi
+          echo "::notice::Q: $RMOV"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-28-reorder-mode.png
+          echo "::notice::shot-28 ok ($(stat -c%s shot-28-reorder-mode.png) bytes)"
+          echo "::notice::Q phase D ok"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.7
+          RCNF=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'reorder confirmed entry=' | tail -1)
+          if [ -z "$RCNF" ]; then
+            echo "::error::Q: reorder ENTER did not confirm"
+            exit 1
+          fi
+          FID=""
+          for _r in 1 2 3 4 5 6; do
+            dump_ui
+            FID=$(get_focus)
+            case "$FID" in *queue_row) break ;; esac
+            sleep 0.5
+          done
+          case "$FID" in
+            *queue_row) echo "::notice::Q: focus restored to moved row" ;;
+            *) echo "::error::Q: focus not on moved row after confirm (got '$FID')"; exit 1 ;;
+          esac
+
+          # --- Phase E: remove the focused upcoming entry ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          for i in 1 2 3 4; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.25; done
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_remove) ;;
+            *) echo "::error::Q: remove action not focused (got '$FID')"; exit 1 ;;
+          esac
+          RBEFORE=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1 | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 0.8
+          RREM=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'removed entry=' | tail -1)
+          RAFTER=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1 | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          echo "Q remove: rows $RBEFORE -> $RAFTER ($RREM)"
+          if [ -z "$RREM" ] || [ -z "$RBEFORE" ] || [ -z "$RAFTER" ] \
+              || [ "$RAFTER" -ge "$RBEFORE" ]; then
+            echo "::error::Q: remove did not shrink the queue ($RBEFORE -> $RAFTER)"
+            exit 1
+          fi
+          QS=$(tick_qsize); QC=$(tick_cqsize)
+          if [ "$QS" != "$QC" ]; then
+            echo "::error::Q: post-remove mismatch qsize=$QS cqsize=$QC"
+            exit 1
+          fi
+          FID=""
+          for _r in 1 2 3 4 5 6; do
+            dump_ui
+            FID=$(get_focus)
+            case "$FID" in *queue_row) break ;; esac
+            sleep 0.5
+          done
+          case "$FID" in
+            *queue_row) echo "::notice::Q: focus on neighbour row after remove" ;;
+            *) echo "::error::Q: focus lost after remove (got '$FID')"; exit 1 ;;
+          esac
+          echo "::notice::Q phase E ok"
+
+          # --- Phase F: clear upcoming with confirmation dialog ---
+          timeout 15 "$ADB_BIN" shell input keyevent 21
+          sleep 0.4
+          for i in 1 2 3 4 5; do timeout 10 "$ADB_BIN" shell input keyevent 20; sleep 0.25; done
+          dump_ui
+          FID=$(get_focus)
+          case "$FID" in
+            *q_act_clear) ;;
+            *) echo "::error::Q: clear action not focused (got '$FID')"; exit 1 ;;
+          esac
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          DWIN=$(win_focus)
+          DOK=""
+          case "$DWIN" in
+            *AlertDialog*|*Dialog*) DOK=1 ;;
+          esac
+          if [ -z "$DOK" ]; then
+            # Dialog window names vary across Android versions — fall back
+            # to the a11y dump: the confirm button text proves the dialog.
+            dump_ui
+            if grep -q 'Bersihkan' /tmp/uidump.xml 2>/dev/null; then
+              DOK=1
+            fi
+          fi
+          if [ -z "$DOK" ]; then
+            echo "::error::Q: clear confirmation dialog not focused (got '$DWIN')"
+            exit 1
+          fi
+          echo "::notice::Q phase F dialog ok"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-29-clear-confirm.png
+          echo "::notice::shot-29 ok ($(stat -c%s shot-29-clear-confirm.png) bytes)"
+          timeout 15 "$ADB_BIN" shell input keyevent 23
+          sleep 1.2
+          RCLR=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'cleared rows=' | tail -1)
+          if [ -z "$RCLR" ]; then
+            # Dialog button focus fallback: move toward confirm and retry.
+            timeout 15 "$ADB_BIN" shell input keyevent 21
+            sleep 0.4
+            timeout 15 "$ADB_BIN" shell input keyevent 23
+            sleep 1.2
+            RCLR=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'cleared rows=' | tail -1)
+          fi
+          if [ -z "$RCLR" ]; then
+            echo "::error::Q: clear confirmation did not fire"
+            exit 1
+          fi
+          echo "::notice::Q: $RCLR"
+          timeout 30 "$ADB_BIN" exec-out screencap -p > shot-30-queue-empty.png
+          echo "::notice::shot-30 ok ($(stat -c%s shot-30-queue-empty.png) bytes)"
+          QEMPTY=$(timeout 15 "$ADB_BIN" logcat -d -s QueueScreen 2>/dev/null | grep 'QueueActivity rows=' | tail -1 | grep -o 'rows=[0-9]*' | cut -d= -f2)
+          if [ "$QEMPTY" != "0" ]; then
+            echo "::error::Q: upcoming not empty after clear (rows=$QEMPTY)"
+            exit 1
+          fi
+          # Playback preserved + timeline == queue (spec 13.6 + 13.10).
+          # NOTE: after clear the queue keeps EVERYTHING up to and incl.
+          # the current entry — S1 starts on grid slot 17 (index 16), so
+          # qsize is index+1 (17 here), not necessarily 1. Assert the
+          # invariants: still PLAYING, queue == timeline, at least the
+          # current entry left.
+          sleep 1
+          ST=$(tick_status); QS=$(tick_qsize); QC=$(tick_cqsize)
+          echo "Q final: status=$ST qsize=$QS cqsize=$QC"
+          if [ "$ST" != "PLAYING" ] || [ "$QS" != "$QC" ] || [ "$QS" -lt 1 ]; then
+            echo "::error::Q: playback/timeline not preserved after clear (status=$ST qsize=$QS cqsize=$QC)"
+            exit 1
+          fi
+          echo "::notice::Q: clear kept the current track, timeline matches queue"
+          timeout 15 "$ADB_BIN" shell input keyevent 4
+          sleep 0.6
+          echo "::notice::Queue interface steps complete"
+
+      - name: Push playback diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "=== diag ${GITHUB_SHA} $(date -u +%FT%TZ) ==="
+            echo "--- focus ---"
+            timeout 15 "$ADB_BIN" shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp'
+            echo "--- uiautomator ---"
+            timeout 15 "$ADB_BIN" shell cat /sdcard/ui.xml 2>/dev/null | head -c 4000
+            echo
+            echo "--- dumperr ---"
+            cat /tmp/dumperr.log 2>/dev/null | tail -20
+            echo "--- fiderr ---"
+            cat /tmp/fiderr.log 2>/dev/null | tail -20
+            echo "--- fail screenshot ---"
+            timeout 30 "$ADB_BIN" exec-out screencap -p > /tmp/fail.png 2>/dev/null
+            echo "png bytes: $(stat -c%s /tmp/fail.png 2>/dev/null)"
+            echo "--- service records ---"
+            timeout 20 "$ADB_BIN" shell dumpsys activity services id.my.chiroot.tv 2>/dev/null | head -80
+            echo "--- app/media3 logcat ---"
+            timeout 30 "$ADB_BIN" logcat -d -t 5000 2>/dev/null \
+              | grep -E 'MusicPlayerManager|PlaybackTick|SongActions|PlaybackService|ExoPlayer|MediaSession|MediaController|FATAL|id.my.chiroot.tv' \
+              | grep -Ev 'AccessibilityNodeInfoDumper|ProfileInstaller|RuntimeInit' \
+              | tail -150
+          } > /tmp/pdiag.txt 2>&1
+          wc -c /tmp/pdiag.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin +ci-artifacts:ci-artifacts 2>/dev/null; then
+            echo "ci-artifacts fetched"
+          else
+            git branch ci-artifacts HEAD
+          fi
+          git checkout ci-artifacts
+          cp /tmp/pdiag.txt playback-diag.txt
+          cp /tmp/fail.png playback-fail.png 2>/dev/null || true
+          pushed=0
+          for attempt in 1 2 3; do
+            git add -f playback-diag.txt playback-fail.png 2>/dev/null || git add -f playback-diag.txt
+            if git diff --cached --quiet; then
+              pushed=1; break
+            fi
+            if git commit -m "diag: playback failure ${GITHUB_SHA}" && git push origin ci-artifacts; then
+              pushed=1; break
+            fi
+            sleep 3
+          done
+          git checkout -f "${GITHUB_SHA}" >/dev/null 2>&1
+          test "$pushed" = "1"
+
+      - name: Collect crash diagnostics
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          timeout 30 "$ADB_BIN" logcat -d -v time > full-logcat.txt 2>/dev/null
+          echo "::notice::logcat: $(wc -l < full-logcat.txt) baris"
+          # Activity lifecycle (app start/display/finish)
+          grep -E "START u0.*id\.my|Displayed id\.my|Process: id\.my|ActivityTaskManager.*id\.my" full-logcat.txt \
+            | tail -25 | while IFS= read -r l; do echo "::error::life: $l"; done
+          # Full crash stack (FATAL EXCEPTION + next 50 lines)
+          awk '/FATAL EXCEPTION/{p=1} p{print; n++} n>50{exit}' full-logcat.txt \
+            | while IFS= read -r l; do echo "::error::crash: $l"; done
+
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcat
+          path: full-logcat.txt
+          if-no-files-found: ignore
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshots
+          path: shot-*.png
+          if-no-files-found: ignore
+
+      # Publish shots to a dedicated branch (REST via curl+python3 — no gh/git
+      # dependency) so they are viewable on github.com from any environment.
+      - name: Publish screenshots to ci-screenshots branch
+        if: success()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          API="https://api.github.com"
+          AUTH="Authorization: Bearer $GITHUB_TOKEN"
+          ACCT="Accept: application/vnd.github+json"
+          echo "::notice::publish: siapkan branch ci-screenshots"
+          CODE=$(curl -sS -o /tmp/ref.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+            "$API/repos/${GITHUB_REPOSITORY}/git/ref/heads/ci-screenshots" || true)
+          if [ -z "$CODE" ]; then CODE=000; fi
+          echo "::notice::GET ref -> HTTP $CODE"
+          if [ "$CODE" != "200" ]; then
+            SHA=$(curl -sS -H "$AUTH" -H "$ACCT" \
+              "$API/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" \
+              | python3 -c "import sys,json;print(json.load(sys.stdin)['sha'])")
+            CREATE=$(curl -sS -o /tmp/create.json -w "%{http_code}" -X POST -H "$AUTH" -H "$ACCT" \
+              -H "Content-Type: application/json" \
+              "$API/repos/${GITHUB_REPOSITORY}/git/refs" \
+              -d "{\"ref\":\"refs/heads/ci-screenshots\",\"sha\":\"$SHA\"}")
+            echo "::notice::create ref HTTP $CREATE"
+            if [ "$CREATE" != "201" ] && [ "$CREATE" != "422" ]; then
+              cat /tmp/create.json
+              exit 1
+            fi
+          fi
+          for f in shot-1-splash.png shot-2-login-qr.png shot-3-login-focus.png \
+                   shot-4-songs.png shot-4b-focus-grid.png shot-5-mysongs.png \
+                   shot-6-discover.png shot-7-playlists.png shot-8-settings.png \
+                   shot-9-search.png shot-10-playlist-detail.png \
+                   shot-11-google-oauth.png shot-12-callback.png \
+                   shot-14-collapsed-sidebar.png \
+                   shot-15-songs-miniplayer.png shot-16-nowplaying-playing.png \
+                   shot-21-songs-cards.png shot-22-card-focused.png \
+                   shot-23-dot-focused.png shot-24-options-menu.png \
+                   shot-25-queue-songs.png shot-26-queue-current.png \
+                   shot-27-queue-focused.png shot-28-reorder-mode.png \
+                   shot-29-clear-confirm.png shot-30-queue-empty.png \
+                   shot-17-nowplaying-paused.png shot-18-buffering.png \
+                   shot-18b-playback-error.png shot-19-queue-preview.png \
+                   shot-20-dpad-focused-controls.png; do
+            # Contents API butuh 'sha' blob lama saat file sudah ada.
+            GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+              "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)
+            OLD_SHA=""
+            if [ "$GET" = "200" ]; then
+              OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
+            fi
+            base64 -w0 "$f" > /tmp/content.b64
+            MSG="UI ${f} — run ${GITHUB_RUN_ID}"
+            CONTENT_FILE=/tmp/content.b64
+            export MSG CONTENT_FILE
+            OLD_SHA="$OLD_SHA" \
+            python3 -c "
+          import json, os
+          body = {
+            'message': os.environ['MSG'],
+            'content': open(os.environ['CONTENT_FILE']).read().strip(),
+            'branch': 'ci-screenshots'
+          }
+          if os.environ.get('OLD_SHA'):
+            body['sha'] = os.environ['OLD_SHA']
+          open('/tmp/body.json', 'w').write(json.dumps(body))
+          "
+            # Retry bila balapan dengan run lain (409/422/403): ambil sha
+            # segar. Concurrent push+PR runs upload the same files at the
+            # same time — allow a long, escalating backoff before giving up.
+            PUT=000
+            for attempt in $(seq 1 10); do
+              PUT=$(curl -sS -o /tmp/put.json -w "%{http_code}" -X PUT -H "$AUTH" -H "$ACCT" \
+                -H "Content-Type: application/json" \
+                "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}" \
+                --data-binary @/tmp/body.json)
+              if [ "$PUT" = "200" ] || [ "$PUT" = "201" ]; then
+                break
+              fi
+              echo "::warning::publish $f HTTP $PUT (attempt $attempt) — refresh sha"
+              GET=$(curl -sS -o /tmp/old.json -w "%{http_code}" -H "$AUTH" -H "$ACCT" \
+                "$API/repos/${GITHUB_REPOSITORY}/contents/screenshots/${f}?ref=ci-screenshots" || true)
+              OLD_SHA=""
+              if [ "$GET" = "200" ]; then
+                OLD_SHA=$(python3 -c "import json;print(json.load(open('/tmp/old.json')).get('sha',''))")
+              fi
+              OLD_SHA="$OLD_SHA" python3 -c "
+          import json, os
+          body = {
+            'message': os.environ['MSG'],
+            'content': open(os.environ['CONTENT_FILE']).read().strip(),
+            'branch': 'ci-screenshots'
+          }
+          if os.environ.get('OLD_SHA'):
+            body['sha'] = os.environ['OLD_SHA']
+          open('/tmp/body.json', 'w').write(json.dumps(body))
+          "
+              sleep $((attempt * 3))
+            done
+            echo "::notice::publish: $f -> HTTP $PUT"
+            if [ "$PUT" != "200" ] && [ "$PUT" != "201" ]; then
+              cat /tmp/put.json
+              exit 1
+            fi
+          done
+          echo "::notice::Screenshots published → branch ci-screenshots"
